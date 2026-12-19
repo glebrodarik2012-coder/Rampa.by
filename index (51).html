@@ -1,0 +1,1845 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Монитор очередей</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
+  header { background: #2c3e50; color: #fff; padding: 10px 12px; font-size: 18px; font-weight: bold;
+           display: flex; align-items: center; gap: 8px; }
+  header .ttl { flex: 1; }
+  .btn-idea { background: #f39c12; color: #fff; border: none; border-radius: 6px;
+              padding: 6px 12px; cursor: pointer; font-size: 14px; flex-shrink: 0; }
+  .btn-radio { background: #e74c3c; color: #fff; border: none; border-radius: 6px;
+               padding: 6px 12px; cursor: pointer; font-size: 14px; flex-shrink: 0; }
+  .topbar { background: #fff; padding: 10px 16px; border-bottom: 1px solid #e0e0e0;
+            display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .topbar input, .topbar select { padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  .topbar label { font-size: 13px; color: #555; }
+  .topbar .saved { font-size: 11px; color: #27ae60; }
+  .toolbar { padding: 10px 16px 0; max-width: 720px; }
+  #points { padding: 8px 16px; display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+  .card { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .card h3 { margin: 0 0 4px; }
+  .card .addr { color: #777; font-size: 13px; margin-bottom: 8px; }
+  .card .stats { font-size: 14px; margin-bottom: 8px; }
+  .card .free { color: #27ae60; font-weight: bold; }
+  .card .people { font-size: 13px; margin-bottom: 10px; }
+  .card .avgmin { font-size: 13px; color: #8e44ad; margin-bottom: 8px; }
+  .hours { display: inline-block; background: #00e676; color: #004d25;
+           font-weight: bold; padding: 2px 8px; border-radius: 6px; }
+  .starsrow { font-size: 14px; margin-bottom: 8px; }
+  .starsrow .starsval { color: #f1c40f; font-weight: bold; }
+  .starbtn { cursor: pointer; font-size: 22px; color: #d5dbdb; margin-right: 2px; user-select: none; }
+  .starbtn.on { color: #f1c40f; }
+  .starsrow .hint { font-size: 11px; color: #999; margin-left: 6px; }
+  .rstar { font-size: 40px; color: #d5dbdb; cursor: pointer; margin: 0 4px; user-select: none; }
+  .rstar.on { color: #f1c40f; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; color: #fff; font-size: 12px; margin-right: 6px; }
+  .badge-drv { background: #2980b9; }
+  .badge-rcv { background: #27ae60; }
+  .badge-mini { padding: 1px 7px; font-size: 10px; margin-left: 4px; }
+  .btn { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; margin-right: 8px; margin-top: 4px; }
+  .btn[disabled] { opacity: .6; cursor: default; }
+  .btn-in  { background: #2ecc71; color: #fff; }
+  .btn-out { background: #e67e22; color: #fff; }
+  .btn-chat{ background: #3498db; color: #fff; }
+  .btn-cam { background: #8e44ad; color: #fff; padding: 8px 10px; }
+  .btn-vid { background: #d35400; color: #fff; padding: 8px 10px; }
+  .btn-add { background: #16a085; color: #fff; }
+  .btn-fs  { background: #34495e; color: #fff; margin: 0 0 8px; }
+  .btn-call { background: #16a085; color: #fff; text-decoration: none; display: inline-block; }
+  #map { height: 420px; border-radius: 10px; }
+  .mapwrap { padding: 0 16px 16px; max-width: 720px; }
+  #map.fullscreen { position: fixed; inset: 0; z-index: 9998; height: 100%;
+                    width: 100%; margin: 0; border-radius: 0; }
+  .mapwrap.fullscreen { position: fixed; inset: 0; z-index: 9998; background: #fff;
+                        max-width: none; padding: 0; }
+  .err { background: #fff; border-left: 4px solid #e74c3c; padding: 12px; margin: 12px 16px; border-radius: 8px; }
+  .modal { display: none; position: fixed; z-index: 9999; left: 0; top: 0;
+           width: 100%; height: 100%; background: rgba(0,0,0,.45);
+           align-items: center; justify-content: center; }
+  .box { background: #fff; width: 92%; max-width: 480px; max-height: 85vh;
+         border-radius: 12px; display: flex; flex-direction: column; padding: 14px; overflow-y: auto; }
+  #chatMsgs { flex: 1; overflow-y: auto; margin: 10px 0; font-size: 14px; min-height: 200px; }
+  .msg { margin: 6px 0; padding: 6px 8px; background: #f0f4f8; border-radius: 8px; }
+  .msg .who { font-weight: bold; color: #3498db; }
+  .msg .when { color: #999; font-size: 11px; margin-left: 6px; }
+  .msg .filelink { display: inline-block; margin-top: 6px; color: #2980b9; font-size: 13px; }
+  .msg audio { width: 100%; max-width: 300px; margin-top: 6px; display: block; }
+  .msgdate { text-align: center; font-size: 12px; color: #666; margin: 12px 0 4px; }
+  .msgdate span { background: #e3e8ee; padding: 3px 12px; border-radius: 12px; }
+  #chatRow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  #chatText { flex: 1; min-width: 140px; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  #chatFile, #camInput, #vidInput, #voiceFile, #radioFile { display: none; }
+  #attachName { font-size: 12px; color: #555; margin-top: 6px; }
+  .lbl-file { display: inline-block; padding: 8px 12px; background: #95a5a6; color: #fff;
+              border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .lbl-voice { background: #c0392b; }
+  .mute-note { color: #c0392b; font-size: 13px; font-weight: bold; background: #fdecec;
+               border: 1px solid #f5b7b1; border-radius: 8px; padding: 8px 10px;
+               margin-top: 8px; text-align: center; }
+  #addForm label, #regForm label { display: block; font-size: 13px; color: #555; margin: 8px 0 2px; }
+  #addForm input, #addForm select,
+  #regForm input, #regForm select {
+    width: 100%; padding: 9px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+  .row2 { display: flex; gap: 8px; }
+  .row2 > div { flex: 1; }
+  .addErr { color: #e74c3c; font-size: 13px; margin-top: 8px; min-height: 16px; }
+  .vidthumb { display: flex; align-items: center; gap: 10px; margin-top: 6px;
+              background: #eaf2f8; border: 1px solid #cfe0ee; border-radius: 8px;
+              padding: 8px 12px; cursor: pointer; max-width: 320px; }
+  .vidthumb .ic { font-size: 22px; }
+  .vidthumb .t { font-size: 13px; color: #2980b9; font-weight: bold; }
+  .vidthumb .d { font-size: 11px; color: #888; }
+  .thumbimg { max-height: 90px; max-width: 160px; border-radius: 6px; margin-top: 6px; cursor: pointer; }
+  .msg video { max-width: 100%; max-height: 300px; border-radius: 6px; margin-top: 6px; }
+  .msg .bigimg { max-width: 100%; max-height: 320px; }
+  /* Рация */
+  .rtabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .rtab { flex: 1; padding: 9px; border: 1px solid #ccc; background: #f4f6f8;
+          border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: bold; white-space: nowrap; }
+  .rtab.on { background: #e74c3c; color: #fff; border-color: #e74c3c; }
+  .rpane { display: none; }
+  .rpane.on { display: block; }
+  #radioMsgs { overflow-y: auto; margin: 10px 0; font-size: 14px; min-height: 160px;
+               max-height: 300px; background: #f8f9fa; border-radius: 8px; padding: 8px; }
+  .rmsg { display: flex; align-items: center; gap: 8px; margin: 5px 0;
+          padding: 12px 10px; background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; }
+  .rmsg .who { font-weight: bold; color: #c0392b; }
+  .rmsg .when { color: #999; font-size: 11px; margin-left: auto; }
+  .rmsg .replay { cursor: pointer; font-size: 18px; padding: 4px 8px; }
+  .rmsg.mine { background: #fff7e6; }
+  .rmsg.clickable { cursor: pointer; }
+  .rmsg.clickable:active { background: #fdecec; }
+  .rmsg.mine.clickable:active { background: #fdeebf; }
+  .pttwrap { text-align: center; margin: 12px 0 6px; }
+  .ptt { width: 120px; height: 120px; border-radius: 50%; border: 6px solid #c0392b;
+         background: #e74c3c; color: #fff; font-size: 15px; font-weight: bold;
+         cursor: pointer; user-select: none; -webkit-user-select: none; outline: none; }
+  .ptt:active { transform: scale(.96); }
+  .ptt.rec { background: #c0392b; border-color: #922b21; }
+  .ptt[disabled] { opacity: .55; cursor: default; }
+  .ptthint { font-size: 12px; color: #666; margin-top: 6px; min-height: 16px; }
+  .radiorow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .radiorow select { padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  .drvitem { display: flex; justify-content: space-between; align-items: center;
+             padding: 10px; border: 1px solid #e0e0e0; border-radius: 8px;
+             margin: 6px 0; cursor: pointer; }
+  .drvitem:hover { background: #eaf2f8; }
+  #dmMsgs { flex: 1; overflow-y: auto; margin: 10px 0; font-size: 14px; min-height: 200px; }
+  #dmRow { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  #dmText { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  .carsbox { text-align: center; }
+  .carsnum { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 14px 0; }
+  .carsnum button { width: 60px; height: 60px; border: none; border-radius: 14px;
+                    font-size: 28px; cursor: pointer; color: #fff; background: #3498db; }
+  .carsnum button:active { transform: scale(.93); }
+  .carsnum .val { font-size: 48px; font-weight: bold; min-width: 70px; color: #2c3e50; }
+  .carshints { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .carshints span { padding: 7px 16px; border: 2px solid #2ecc71; color: #2ecc71;
+                    border-radius: 20px; cursor: pointer; font-size: 15px; font-weight: bold; }
+  .carshints span:hover, .carshints span.sel { background: #2ecc71; color: #fff; }
+  #banModal .box { text-align: center; max-width: 420px; }
+  .banicon { font-size: 46px; }
+  .bantitle { font-size: 20px; font-weight: bold; margin: 8px 0; }
+  #banReason { margin: 12px 0; font-size: 15px; background: #fdecec;
+               border-radius: 8px; padding: 10px; }
+  #banUntil { font-size: 13px; color: #777; }
+  #admUsers { font-size: 12px; max-height: 220px; overflow-y: auto;
+              border: 1px solid #e0e0e0; border-radius: 6px; padding: 6px; margin-top: 6px; }
+  .admusr { display: flex; justify-content: space-between; gap: 8px;
+            padding: 5px 6px; border-radius: 6px; cursor: pointer; }
+  .admusr:hover { background: #eaf2f8; }
+  .admusr .ph { color: #2980b9; font-weight: bold; white-space: nowrap; }
+  .admusr.banned { background: #fdecec; }
+  .admusr .sub { font-size: 11px; color: #777; }
+  .leaflet-control-attribution { font-size: 9px; background: rgba(255,255,255,.5); color: #999; }
+  .leaflet-control-attribution a { color: #999; }
+</style>
+</head>
+<body>
+<header>
+  <span class="ttl">🚚 Монитор очередей</span>
+  <button class="btn-radio" onclick="openRadio()">📻 Рация</button>
+  <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
+  <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d" onclick="openAdmin()">🛡</button>
+  <button class="btn-idea" id="btnLogout" style="display:none;background:#7f8c8d" title="Выйти и пройти регистрацию заново" onclick="logoutUser()">⟲</button>
+</header>
+<div class="topbar">
+  <span><input id="name" placeholder="Ваше имя" size="10" readonly></span>
+  <span class="saved" id="savedHint"></span>
+  <span><label>Страна:</label>
+    <select id="countrySel" onchange="onCountryFilter()"><option value="">Все страны</option></select>
+  </span>
+  <span><label>Область:</label>
+    <select id="oblastSel" onchange="fillCities()"><option value="">Все области</option></select>
+  </span>
+  <span><label>Город:</label>
+    <select id="citySel" onchange="applyFilter()"><option value="">Все города</option></select>
+  </span>
+</div>
+
+<div class="toolbar">
+  <button class="btn btn-add" onclick="openAdd()">➕ Добавить точку</button>
+</div>
+
+<div id="points"></div>
+
+<div class="mapwrap" id="mapwrap">
+  <button class="btn btn-fs" id="fsBtn" onclick="toggleMap()">⛶ На весь экран</button>
+  <div id="map"></div>
+</div>
+
+<!-- Экран бана -->
+<div id="banModal" class="modal" style="background:#2c3e50; z-index:10001;">
+  <div class="box">
+    <div class="banicon">🚫</div>
+    <div class="bantitle">Вы забанены на этом сайте</div>
+    <div id="banReason"></div>
+    <div id="banUntil"></div>
+  </div>
+</div>
+
+<!-- Окно мута -->
+<div id="muteModal" class="modal">
+  <div class="box" style="max-width:380px; text-align:center;">
+    <div class="banicon" id="muteIcon">🔇</div>
+    <div class="bantitle" id="muteTitle"></div>
+    <div id="muteText" style="margin:12px 0; font-size:15px; background:#fdf6e3; border-radius:8px; padding:10px;"></div>
+    <button class="btn btn-in" onclick="$('muteModal').style.display='none'">Понятно, закрыть</button>
+  </div>
+</div>
+
+<!-- Регистрация -->
+<div id="regModal" class="modal" style="z-index:10002;">
+  <div class="box" style="max-width:400px;">
+    <b>Регистрация</b>
+    <div id="regForm">
+      <label>Ваше имя *</label>
+      <input id="regName" placeholder="Как вас будут видеть другие">
+      <label>Номер телефона *</label>
+      <input id="regPhone" type="tel" placeholder="+375 29 123-45-67">
+      <div class="addErr" id="regErr"></div>
+      <button class="btn btn-add" onclick="doRegister()">Зарегистрироваться</button>
+    </div>
+  </div>
+</div>
+
+<!-- Чат -->
+<div id="chatModal" class="modal">
+  <div class="box">
+    <b id="chatTitle">Чат</b>
+    <div id="chatMsgs"></div>
+    <div id="chatMuteNote" class="mute-note" style="display:none;">
+      🔇 Вам запрещено писать в чаты — мут от администратора
+    </div>
+    <div id="attachName"></div>
+    <div id="chatRow">
+      <input id="chatText" placeholder="Сообщение...">
+      <button class="btn btn-cam" onclick="document.getElementById('camInput').click()">📸 Фото</button>
+      <button class="btn btn-vid" onclick="document.getElementById('vidInput').click()">🎬 Видео</button>
+      <label class="lbl-file lbl-voice" for="voiceFile">🎙 Голосовое</label>
+      <input type="file" id="voiceFile" accept="audio/*" onchange="sendVoiceFile(this.files[0])">
+      <label class="lbl-file" for="chatFile">📎 Файл</label>
+      <input type="file" id="chatFile" accept="image/*,video/*,audio/*">
+      <input type="file" id="camInput" accept="image/*" capture="environment">
+      <input type="file" id="vidInput" accept="video/*" capture="environment">
+      <button class="btn btn-chat" id="sendBtn" onclick="sendChat()">Отправить</button>
+      <button class="btn" onclick="closeChat()">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Добавление точки -->
+<div id="addModal" class="modal">
+  <div class="box">
+    <b>Новая точка приёма</b>
+    <div id="addForm">
+      <label>Название точки *</label>
+      <input id="pName" placeholder="Например: Склад Западный">
+      <label>Страна *</label>
+      <select id="pCountry" onchange="toggleCountry()">
+        <option value="Беларусь" selected>Беларусь</option>
+        <option value="Россия">Россия</option>
+        <option value="Другая">Другая страна</option>
+      </select>
+      <div id="pOblastWrap">
+        <label>Область *</label>
+        <select id="pOblast">
+          <option value="">— выберите —</option>
+          <option>Брестская область</option>
+          <option>Витебская область</option>
+          <option>Гомельская область</option>
+          <option>Гродненская область</option>
+          <option>Минская область</option>
+          <option>Могилёвская область</option>
+          <option>г. Минск</option>
+        </select>
+      </div>
+      <div id="pRegionWrap" style="display:none;">
+        <label>Область / регион *</label>
+        <input id="pRegion" placeholder="Например: Московская область">
+      </div>
+      <label>Город *</label>
+      <input id="pCity" placeholder="Например: Смолевичи">
+      <label>Адрес *</label>
+      <input id="pAddress" placeholder="Улица, дом">
+      <label>Телефон магазина</label>
+      <input id="pPhone" placeholder="+375 29 123-45-67">
+      <div class="row2">
+        <div><label>Открытие</label><input id="pOpen" placeholder="08:00"></div>
+        <div><label>Закрытие</label><input id="pClose" placeholder="23:59"></div>
+        <div><label>Рампы</label><input id="pRamps" type="number" min="1" value="1"></div>
+      </div>
+      <label>Координаты</label>
+      <div class="row2">
+        <div><input id="pLat" placeholder="широта"></div>
+        <div><input id="pLng" placeholder="долгота"></div>
+      </div>
+      <button class="btn btn-in" style="margin-top:8px" onclick="fillGeo()">📍 Я на месте</button>
+      <button class="btn btn-fs" onclick="pickOnMap()">🗺 Указать на карте</button>
+      <span id="geoHint" style="font-size:12px;color:#777"></span>
+      <div class="addErr" id="addErr"></div>
+      <button class="btn btn-add" onclick="submitPoint()">Добавить точку</button>
+      <button class="btn" onclick="closeAdd()">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Сколько машин -->
+<div id="carsModal" class="modal">
+  <div class="box carsbox" style="max-width:340px;">
+    <b>🚚 Прибыл: сколько машин?</b>
+    <div class="carsnum">
+      <button onclick="carsMinus()">−</button>
+      <span class="val" id="carsVal">1</span>
+      <button onclick="carsPlus()">+</button>
+    </div>
+    <div class="carshints">
+      <span onclick="setCars(1)">1</span>
+      <span onclick="setCars(2)">2</span>
+      <span onclick="setCars(3)">3</span>
+      <span onclick="setCars(4)">4</span>
+      <span onclick="setCars(5)">5</span>
+    </div>
+    <button class="btn btn-in" onclick="submitCars()">✓ Прибыл</button>
+    <button class="btn" onclick="closeCars()">Отмена</button>
+  </div>
+</div>
+
+<!-- Оценка после «Убыл» -->
+<div id="rateModal" class="modal">
+  <div class="box" style="max-width:360px; text-align:center;">
+    <b>Оцените качество приёмки</b>
+    <div style="font-size:13px; color:#777; margin-top:6px;" id="ratePointName"></div>
+    <div style="margin:14px 0;">
+      <span class="rstar" onclick="setRate(1)">★</span><span class="rstar" onclick="setRate(2)">★</span><span class="rstar" onclick="setRate(3)">★</span><span class="rstar" onclick="setRate(4)">★</span><span class="rstar" onclick="setRate(5)">★</span>
+    </div>
+    <div id="rateLabel" style="font-size:13px; color:#8e44ad; min-height:18px; margin-bottom:8px;"></div>
+    <button class="btn btn-out" onclick="submitRate()">Отправить оценку</button>
+    <button class="btn" onclick="skipRate()">Без оценки</button>
+  </div>
+</div>
+
+<!-- Рация -->
+<div id="radioModal" class="modal">
+  <div class="box">
+    <b>📻 Рация v10</b>
+    <div class="rtabs">
+      <button class="rtab on" id="tabLive" onclick="switchRadioTab('live')">🎙 Эфир</button>
+      <button class="rtab" id="tabNear" onclick="switchRadioTab('near')">👥 Кто рядом</button>
+    </div>
+
+    <div class="rpane on" id="paneLive">
+      <div id="radioMuteNote" class="mute-note" style="display:none;">
+        🔇 Вам запрещено выходить в эфир — мут рации от администратора
+      </div>
+      <div id="radioMsgs"></div>
+      <div class="radiorow" style="justify-content:center">
+        <label>Слышно на:</label>
+        <select id="radioRadius">
+          <option value="1">1 км</option>
+          <option value="2">2 км</option>
+          <option value="3" selected>3 км</option>
+          <option value="5">5 км</option>
+          <option value="7">7 км</option>
+          <option value="10">10 км</option>
+        </select>
+        <span style="font-size:11px;color:#999">радиус ваших передач в эфире</span>
+      </div>
+      <div class="pttwrap">
+        <button class="ptt" id="pttBtn">🎙 ГОВОРИТЬ</button>
+        <div class="ptthint" id="pttHint">Нажмите «Говорить» — запись начнётся. Нажмите ещё раз — остановится и уйдёт в эфир</div>
+      </div>
+      <div style="text-align:center">
+        <label class="lbl-file" for="radioFile" id="radioFileLbl">📎 Файл с диктофона</label>
+        <input type="file" id="radioFile" accept="audio/*" onchange="sendRadioFile()">
+      </div>
+    </div>
+
+    <div class="rpane" id="paneNear">
+      <div class="radiorow">
+        <label>Радиус:</label>
+        <select id="radiusSel">
+          <option value="1">1 км</option>
+          <option value="2">2 км</option>
+          <option value="3" selected>3 км</option>
+          <option value="5">5 км</option>
+          <option value="7">7 км</option>
+          <option value="10">10 км</option>
+        </select>
+        <button class="btn btn-in" onclick="scanDrivers()">🔍 Искать</button>
+      </div>
+      <div id="drvList" style="font-size:14px;">Нажмите «Искать»...</div>
+    </div>
+
+    <button class="btn" onclick="closeRadio()">Закрыть</button>
+  </div>
+</div>
+
+<!-- Личный диалог -->
+<div id="dmModal" class="modal">
+  <div class="box">
+    <b id="dmTitle">Диалог</b>
+    <div id="dmMsgs"></div>
+    <div id="dmMuteNote" class="mute-note" style="display:none;">
+      🔇 Вам запрещено писать в чаты — мут от администратора
+    </div>
+    <div id="dmRow">
+      <input id="dmText" placeholder="Сообщение...">
+      <label class="lbl-file lbl-voice" for="dmVoice" title="Голосовое">🎙</label>
+      <input type="file" id="dmVoice" accept="audio/*" style="display:none" onchange="sendDmVoice(this.files[0])">
+      <button class="btn btn-chat" onclick="sendDmMsg()">Отправить</button>
+      <button class="btn" onclick="closeDm()">Назад</button>
+    </div>
+  </div>
+</div>
+
+<!-- Админ: баны и муты -->
+<div id="admModal" class="modal">
+  <div class="box" style="max-width:380px;">
+    <b>🛡 Админ: баны и муты</b>
+    <label style="display:block;font-size:13px;color:#555;margin:8px 0 2px;">Имя или телефон</label>
+    <input id="admName" placeholder="Пишите имя или +375... — список покажет номер"
+           oninput="renderAdmUsers()"
+           style="width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;">
+    <div class="rtabs" style="margin-top:8px;">
+      <button class="rtab on" id="admFAll" onclick="admFilter('all')">Все</button>
+      <button class="rtab" id="admFFull" onclick="admFilter('full')">🚫 Полный бан</button>
+      <button class="rtab" id="admFChat" onclick="admFilter('chat')">💬 Чаты</button>
+      <button class="rtab" id="admFRadio" onclick="admFilter('radio')">🎙 Рация</button>
+    </div>
+    <div id="admUsers"></div>
+    <label style="display:block;font-size:13px;color:#555;margin:8px 0 2px;">Что забанить</label>
+    <select id="admType" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;">
+      <option value="full" selected>🚫 Всё — сайт полностью</option>
+      <option value="chat">💬 Только чаты (не может писать)</option>
+      <option value="radio">🎙 Только рация (не может говорить в эфире)</option>
+    </select>
+    <label style="display:block;font-size:13px;color:#555;margin:8px 0 2px;">Причина бана</label>
+    <input id="admReason" placeholder="Например: оскорбления в чате" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;">
+    <label style="display:block;font-size:13px;color:#555;margin:8px 0 2px;">Срок</label>
+    <select id="admHours" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;">
+      <option value="1">1 час</option>
+      <option value="24">1 сутки</option>
+      <option value="72">3 суток</option>
+      <option value="168">7 суток</option>
+      <option value="720">30 суток</option>
+      <option value="0" selected>Навсегда</option>
+    </select>
+    <div class="addErr" id="admErr"></div>
+    <button class="btn btn-out" onclick="doBan(true)">Забанить</button>
+    <button class="btn btn-in" onclick="doBan(false)">✅ Снять все баны и муты</button>
+    <button class="btn" onclick="$('admModal').style.display='none'">Закрыть</button>
+  </div>
+</div>
+
+<script>
+/* ═══════════════ НАСТРОЙКИ ═══════════════
+   Firebase-конфиг уже вшит. Админка — по именам из списка ниже. */
+var fbConfig = {
+  apiKey: "AIzaSyBVUIg7vkzNUP0_YuSfC7MLgLXL8zhDl4AE",
+  authDomain: "monitoringocheridei.firebaseapp.com",
+  projectId: "monitoringocheridei",
+  storageBucket: "monitoringocheridei.firebasestorage.app",
+  messagingSenderId: "696541909399",
+  appId: "1:696541909399:web:251fc76574a21ed3f8b4d2"
+};
+/* Адрес приёмника файлов (Apps Script /exec) */
+var UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbz99AkKEwfy01nnAtk3GOF0jFBgQxjT1GQL7L2pEfL6s-eVrARSu7wBsy1xwqZAAhvpEw/exec';
+/* Имена администраторов. Чтобы дать админку ещё кому-то —
+   допишите имя через запятую: ['Матвей Родак', 'Вася'] */
+var ADMIN_NAMES = ['Матвей Родак'];
+/* ═════════════════════════════════════════ */
+
+var CONFIG_OK = fbConfig.apiKey.indexOf('ВСТАВЬ') === -1 &&
+                fbConfig.projectId.indexOf('ВСТАВЬ') === -1;
+
+var db = null;
+var DATA = [], MINE = [], USERS = [];
+var map = null, markersLayer = null, activePoint = null;
+var LAST_MSGS = [];
+var COLORS = { free: '#2ecc71', busy: '#f39c12', full: '#e74c3c' };
+var STATUS_LABEL = { free: 'Свободно', busy: 'Занято', full: 'Очередь' };
+var CHAT_BANNED = false, RADIO_BANNED = false;
+var chatUnsub = null, radioUnsub = null, dmUnsub = null, meUnsub = null;
+var MAX_VIDEO_MB = 10;
+var MAX_RADIO_SEC = 59;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function digits(s) { return String(s||'').replace(/[^\d]/g,''); }
+function nowMs() { return Date.now(); }
+function fmtDT(ms) {
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return '';
+  const p = function(n){ return n < 10 ? '0'+n : n; };
+  return p(d.getDate())+'.'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+
+/* ---------- Firebase: запуск ---------- */
+function initDB() {
+  if (!CONFIG_OK) {
+    $('points').innerHTML =
+      '<div class="err">❗ Сначала вставьте конфиг Firebase в начало кода файла и загрузите его заново на GitHub.</div>';
+    return false;
+  }
+  if (!db) {
+    firebase.initializeApp(fbConfig);
+    db = firebase.firestore();
+  }
+  return true;
+}
+
+/* ---------- Загрузка файлов через приёмник ---------- */
+function uploadFile(file, onProgress, cb) {
+  const fr = new FileReader();
+  fr.onload = function(e) {
+    const b64 = String(e.target.result).split(',')[1];
+    if (onProgress) onProgress('Отправляем файл...');
+    const fd = new FormData();
+    fd.append('fileBase64', b64);
+    fd.append('fileName', file.name || 'file');
+    fd.append('fileMime', file.type || 'application/octet-stream');
+    fetch(UPLOAD_URL, { method: 'POST', body: fd })
+      .then(function(r){ return r.json(); })
+      .then(function(res){ cb(res.ok ? res : { ok: false, error: res.error || 'ошибка' }); })
+      .catch(function(err){ cb({ ok: false, error: String(err) }); });
+  };
+  fr.readAsDataURL(file);
+}
+
+function driveId(url) {
+  const m = String(url||'').match(/[-\w]{25,}/);
+  return m ? m[0] : '';
+}
+function driveThumb(url) {
+  const id = driveId(url);
+  return id ? 'https://drive.google.com/thumbnail?id='+id+'&sz=w1000' : url;
+}
+function driveAudio(url) {
+  const id = driveId(url);
+  return id ? 'https://drive.google.com/uc?export=download&id='+id : url;
+}
+function driveVideo(url) {
+  const id = driveId(url);
+  return id ? 'https://drive.google.com/uc?export=download&id='+id : url;
+}
+
+/* ---------- Регистрация: имя + телефон ---------- */
+function showReg() { $('regModal').style.display = 'flex'; $('regErr').textContent = ''; }
+function initReg() {
+  const nm = localStorage.getItem('mq_name');
+  if (!nm) { showReg(); return; }
+  USER_PHONE = localStorage.getItem('mq_phone') || '';
+  if (!USER_PHONE) tryRestore(function(found){ if (!found) showReg(); });
+}
+function doRegister() {
+  const name = $('regName').value.trim();
+  const phone = digits($('regPhone').value);
+  if (name.length < 2) { $('regErr').textContent = 'Введите имя (минимум 2 буквы)'; return; }
+  if (phone.length < 9) {
+    $('regErr').textContent = 'Введите настоящий номер телефона, например +375 29 123-45-67';
+    return;
+  }
+  $('regErr').textContent = 'Проверяем...';
+  db.collection('users').where('name','==',name).limit(5).get().then(function(q) {
+    let taken = false;
+    q.forEach(function(d){ if (d.id !== phone) taken = true; });
+    if (taken) {
+      $('regErr').textContent = 'Имя «' + name + '» уже занято другим номером. Выберите другое имя.';
+      return;
+    }
+    const data = { name: name, role: 'driver', phone: phone, ts: nowMs() };
+    db.collection('users').doc(phone).set(data, { merge: true }).then(function() {
+      localStorage.setItem('mq_name', name);
+      localStorage.setItem('mq_phone', phone);
+      USER_PHONE = phone;
+      $('name').value = name;
+      $('regModal').style.display = 'none';
+      updateAuthUi();
+      watchMe();
+      refreshUsers();
+    }).catch(function(err){ $('regErr').textContent = 'Ошибка: ' + err; });
+  }).catch(function(err){ $('regErr').textContent = 'Ошибка: ' + err; });
+}
+
+/* ---------- Имя в шапке, выход ---------- */
+var USER_PHONE = '';
+function loadUser() {
+  const nm = localStorage.getItem('mq_name');
+  if (nm) $('name').value = nm;
+  USER_PHONE = localStorage.getItem('mq_phone') || '';
+}
+function logoutUser() {
+  if (!confirm('Выйти? Регистрацию можно будет пройти заново с этим же или другим именем.')) return;
+  localStorage.removeItem('mq_name');
+  localStorage.removeItem('mq_phone');
+  USER_PHONE = '';
+  $('name').value = '';
+  updateAuthUi();
+  showReg();
+}
+function updateAuthUi() {
+  const logged = !!localStorage.getItem('mq_name');
+  $('name').readOnly = logged;
+  $('btnLogout').style.display = logged ? 'inline-block' : 'none';
+  updateSavedHint();
+  updateAdminBtn();
+}
+function updateSavedHint() {
+  $('savedHint').textContent = localStorage.getItem('mq_name')
+    ? '✓ вы ' + localStorage.getItem('mq_name') + ', профиль сохранён'
+    : 'введите имя — оно запомнится';
+}
+$('name').addEventListener('input', updateSavedHint);
+
+function getUser() {
+  return { name: localStorage.getItem('mq_name') || $('name').value.trim(),
+           role: 'driver', phone: USER_PHONE };
+}
+function isAdmin() { return ADMIN_NAMES.indexOf(getUser().name) >= 0; }
+
+function roleBadge(role, mini) {
+  return '<span class="badge badge-drv' + (mini ? ' badge-mini' : '') + '">Водитель</span>';
+}
+
+/* автопоиск профиля по имени, если в браузере не сохранился телефон */
+function tryRestore(cb) {
+  const nm = localStorage.getItem('mq_name');
+  if (!nm) { cb(false); return; }
+  db.collection('users').where('name','==',nm).limit(5).get().then(function(snap) {
+    if (!snap.empty) {
+      const u = snap.docs[0].data();
+      const ph = digits(u.phone);
+      localStorage.setItem('mq_phone', ph);
+      USER_PHONE = ph;
+      updateAuthUi();
+      watchMe();
+      refreshUsers();
+      cb(true);
+    } else cb(false);
+  }).catch(function(){ cb(false); });
+}
+
+/* ---------- Фильтры ---------- */
+function filteredPoints() {
+  const cn = $('countrySel') ? $('countrySel').value : '';
+  const ob = $('oblastSel').value, ct = $('citySel').value;
+  return DATA.filter(function(p) {
+    if (cn && (p.country||'') !== cn) return false;
+    if (ob && p.oblast !== ob) return false;
+    if (ct && p.city !== ct) return false;
+    return true;
+  });
+}
+function fillCountries() {
+  const sel = $('countrySel');
+  if (!sel) return;
+  const prev = sel.value;
+  const set = {};
+  DATA.forEach(function(p){ if (p.country) set[p.country] = 1; });
+  sel.innerHTML = '<option value="">Все страны</option>' +
+    Object.keys(set).sort().map(function(c){
+      return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
+    }).join('');
+  if (prev && set[prev]) sel.value = prev;
+  onCountryFilter();
+}
+function onCountryFilter() {
+  const sel = $('oblastSel');
+  if (!sel) return;
+  const cn = $('countrySel') ? $('countrySel').value : '';
+  const prev = sel.value;
+  const set = {};
+  DATA.forEach(function(p){
+    if (p.oblast && (!cn || (p.country||'') === cn)) set[p.oblast] = 1;
+  });
+  sel.innerHTML = '<option value="">Все области</option>' +
+    Object.keys(set).sort().map(function(o){
+      return '<option value="'+esc(o)+'">'+esc(o)+'</option>';
+    }).join('');
+  if (prev && set[prev]) sel.value = prev;
+  fillCities();
+}
+function fillCities() {
+  const sel = $('citySel');
+  const prev = sel.value;
+  const ob = $('oblastSel').value;
+  const set = {};
+  DATA.forEach(function(p){
+    if (p.city && (!ob || p.oblast === ob)) set[p.city] = 1;
+  });
+  sel.innerHTML = '<option value="">Все города</option>' +
+    Object.keys(set).sort().map(function(c){
+      return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
+    }).join('');
+  if (prev && set[prev]) sel.value = prev;
+  applyFilter();
+}
+function applyFilter() { renderPoints(); renderMap(); }
+
+/* ---------- Карта ---------- */
+function loadMap() {
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+  document.head.appendChild(css);
+  const s = document.createElement('script');
+  s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  s.onload = function() {
+    map = L.map('map', { attributionControl: false }).setView(
+      DATA[0] ? [DATA[0].lat, DATA[0].lng] : [53.7, 27.95], 7);
+    L.control.attribution({ prefix: false })
+      .addAttribution('© OpenStreetMap').addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '' }).addTo(map);
+    markersLayer = L.layerGroup().addTo(map);
+    map.on('click', function(e) {
+      if (!PICK_MODE) return;
+      PICK_MODE = false;
+      $('pLat').value = e.latlng.lat.toFixed(6);
+      $('pLng').value = e.latlng.lng.toFixed(6);
+      toggleMap();
+      openAdd();
+      $('geoHint').textContent = ' — координаты взяты с карты';
+    });
+    renderMap();
+  };
+  document.head.appendChild(s);
+}
+function renderMap() {
+  if (!map || !markersLayer) return;
+  markersLayer.clearLayers();
+  filteredPoints().forEach(function(p) {
+    L.circleMarker([p.lat, p.lng], {
+      radius: 10, color: '#fff', weight: 2,
+      fillColor: COLORS[p.status], fillOpacity: 0.95
+    }).addTo(markersLayer)
+      .bindPopup('<b>'+esc(p.name)+'</b><br>'+esc(p.city)+
+        (p.phone ? '<br>📞 <a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a>' : '')+
+        '<br>Машин: '+p.cars+' · свободно рамп: <b>'+p.freeRamps+'</b> · в очереди: '+p.queue)
+      .on('click', function(){ openChat(p); });
+  });
+  if (DATA.length) {
+    const pts = filteredPoints();
+    if (pts.length) {
+      const lats = pts.map(function(p){ return p.lat; });
+      const lngs = pts.map(function(p){ return p.lng; });
+      map.fitBounds([
+        [Math.min.apply(null,lats)-0.3, Math.min.apply(null,lngs)-0.3],
+        [Math.max.apply(null,lats)+0.3, Math.max.apply(null,lngs)+0.3]
+      ]);
+    }
+  }
+}
+function toggleMap() {
+  const on = $('mapwrap').classList.toggle('fullscreen');
+  $('map').classList.toggle('fullscreen', on);
+  $('fsBtn').textContent = on ? '✕ Свернуть карту' : '⛶ На весь экран';
+  setTimeout(function(){ if (map) map.invalidateSize(); renderMap(); }, 100);
+}
+
+/* ---------- Список точек ---------- */
+function renderPoints() {
+  const box = $('points');
+  const pts = filteredPoints();
+  if (!pts.length) {
+    box.innerHTML = '<div class="card">В выбранной стране/области/городе точек нет. ' +
+      'Добавьте первую — кнопка «➕ Добавить точку».</div>';
+    return;
+  }
+  const mineByPoint = {};
+  MINE.forEach(function(e){ mineByPoint[e.pointId] = e.id; });
+  box.innerHTML = pts.map(function(p) {
+    const myEvent = mineByPoint[p.id];
+    const people = (p.people||[]).map(function(x){
+      return esc(x.user) + roleBadge(x.role, true);
+    }).join(', ');
+    const starsShown = Math.round(p.avgStars || 0);
+    const starsHtml = [1,2,3,4,5].map(function(n){
+      return '<span class="starbtn'+(n<=starsShown?' on':'')+
+             '" onclick="doRate(\''+p.id+'\','+n+')">★</span>';
+    }).join('');
+    const avgLabel = p.votes
+      ? '<span class="starsval">'+Number(p.avgStars).toFixed(1)+'</span> ('+p.votes+')'
+      : '<span class="starsval">—</span>';
+    const avgMin = p.avgMin > 0
+      ? '<div class="avgmin">⏱ Среднее на 1 машину: '+p.avgMin+' мин</div>' : '';
+    return '<div class="card">'+
+      '<h3>'+esc(p.name)+'</h3>'+
+      '<div class="addr">'+esc([p.country,p.city].filter(Boolean).join(', '))+', '+
+        esc(p.address)+' · '+
+        '<span class="hours">'+esc(p.openTime)+'–'+esc(p.closeTime)+'</span>'+
+        ' · рамп: '+p.ramps+'</div>'+
+      '<div class="starsrow">Оценка: '+avgLabel+' '+starsHtml+
+        '<span class="hint">нажмите звезду</span></div>'+
+      avgMin+
+      '<div class="stats">'+
+        '<span class="badge" style="background:'+COLORS[p.status]+'">'+STATUS_LABEL[p.status]+'</span>'+
+        'Машин: '+p.cars+' · На рампах: '+p.onRamp+' · '+
+        '<span class="free">Свободно рамп: '+p.freeRamps+'</span>'+
+        ' · В очереди: '+p.queue+
+      '</div>'+
+      (people ? '<div class="people">На точке: '+people+'</div>' : '')+
+      (p.phone ? '<a class="btn btn-call" href="tel:'+esc(p.phone)+'">📞 Позвонить в магазин</a>' : '')+
+      (myEvent
+        ? '<button class="btn btn-out" onclick="doCheckOut(\''+myEvent+'\')">Убыл</button>'
+        : '<button class="btn btn-in" onclick="doCheckIn(\''+p.id+'\')">Прибыл</button>')+
+      '<button class="btn btn-chat" onclick="openChatById(\''+p.id+'\')">Чат</button>'+
+    '</div>';
+  }).join('');
+}
+
+function doRate(pointId, stars) {
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  const ref = db.collection('points').doc(pointId);
+  ref.get().then(function(snap) {
+    if (!snap.exists) return;
+    const p = snap.data();
+    const votes = (p.votes||0) + 1;
+    const avg = ((p.avgStars||0)*(p.votes||0) + stars) / votes;
+    ref.update({ votes: votes, avgStars: avg });
+  });
+}
+
+/* ---------- Прибыл / Убыл ---------- */
+var CARS_POINT = null, CARS_VAL = 1;
+function doCheckIn(pointId) {
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  CARS_POINT = pointId;
+  setCars(1);
+  $('carsModal').style.display = 'flex';
+}
+function setCars(n) { CARS_VAL = Math.max(1, Math.min(20, n)); $('carsVal').textContent = CARS_VAL; }
+function carsPlus(){ setCars(CARS_VAL+1); }
+function carsMinus(){ setCars(CARS_VAL-1); }
+function closeCars(){ $('carsModal').style.display='none'; }
+
+function calcStatus(onRamp, ramps) {
+  const queue = Math.max(0, onRamp - ramps);
+  const freeRamps = Math.max(0, ramps - onRamp);
+  return { queue: queue, freeRamps: freeRamps,
+           status: queue > 0 ? 'full' : (freeRamps > 0 ? 'free' : 'busy') };
+}
+
+function submitCars() {
+  const u = getUser();
+  $('carsModal').style.display = 'none';
+  const ref = db.collection('points').doc(CARS_POINT);
+  db.runTransaction(function(t) {
+    return t.get(ref).then(function(snap) {
+      if (!snap.exists) throw 'точка не найдена';
+      const p = snap.data();
+      const onRamp = (p.onRamp||0) + CARS_VAL;
+      const st = calcStatus(onRamp, p.ramps||1);
+      const people = (p.people||[]).slice();
+      people.push({ user: u.name, role: u.role });
+      t.update(ref, { cars: (p.cars||0)+CARS_VAL, onRamp: onRamp,
+        queue: st.queue, freeRamps: st.freeRamps, status: st.status, people: people });
+    });
+  }).then(function() {
+    db.collection('events').add({
+      pointId: CARS_POINT, user: u.name, role: u.role,
+      cars: CARS_VAL, inAt: nowMs(), outAt: null
+    });
+  }).catch(function(err){ alert('Ошибка: '+err); });
+}
+
+var RATE_OUT = null;
+function doCheckOut(eventId) {
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  const mine = MINE.filter(function(e){ return e.id === eventId; });
+  if (!mine.length) { alert('Прибытие не найдено'); return; }
+  RATE_OUT = { eventId: eventId, pointId: mine[0].pointId, cars: mine[0].cars||1, stars: 0 };
+  const p = DATA.find(function(x){ return x.id === mine[0].pointId; });
+  $('ratePointName').textContent = p ? p.name : '';
+  $('rateLabel').textContent = '';
+  $('rateModal').style.display = 'flex';
+}
+function setRate(n) {
+  if (!RATE_OUT) return;
+  RATE_OUT.stars = n;
+  document.querySelectorAll('#rateModal .rstar').forEach(function(s,i){
+    s.classList.toggle('on', i < n);
+  });
+  const words = {1:'Плохо',2:'Так себе',3:'Нормально',4:'Хорошо',5:'Отлично'};
+  $('rateLabel').textContent = words[n];
+}
+function submitRate() {
+  if (!RATE_OUT) return;
+  const u = getUser();
+  $('rateModal').style.display = 'none';
+  finishCheckOut(u, RATE_OUT.stars);
+}
+function skipRate() {
+  if (!RATE_OUT) return;
+  const u = getUser();
+  $('rateModal').style.display = 'none';
+  finishCheckOut(u, 0);
+}
+function finishCheckOut(u, stars) {
+  const out = RATE_OUT;
+  RATE_OUT = null;
+  if (stars >= 1) doRate(out.pointId, stars);
+  const evRef = db.collection('events').doc(out.eventId);
+  const ptRef = db.collection('points').doc(out.pointId);
+  db.runTransaction(function(t) {
+    return t.get(evRef).then(function(es) {
+      const ev = es.data() || {};
+      const min = (nowMs() - (ev.inAt||nowMs())) / 60000 / Math.max(1, out.cars);
+      if (!ev.outAt) {
+        t.update(evRef, { outAt: nowMs(), min: min, user2: u.name });
+      }
+      return t.get(ptRef).then(function(ps) {
+        const p = ps.data();
+        const onRamp = Math.max(0, (p.onRamp||0) - out.cars);
+        const cars = Math.max(0, (p.cars||0) - out.cars);
+        const st = calcStatus(onRamp, p.ramps||1);
+        const people = (p.people||[]).filter(function(x){ return x.user !== u.name; });
+        const cnt = (p.cntCars||0) + 1;
+        const avgMin = Math.round((((p.avgMin||0)*(p.cntCars||0)) + min) / cnt);
+        t.update(ptRef, { cars: cars, onRamp: onRamp, queue: st.queue,
+          freeRamps: st.freeRamps, status: st.status, people: people,
+          cntCars: cnt, avgMin: avgMin });
+      });
+    });
+  }).catch(function(err){ alert('Ошибка: '+err); });
+}
+
+/* ---------- Добавление точки ---------- */
+function openAdd() {
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  $('addErr').textContent = '';
+  $('addModal').style.display = 'flex';
+}
+function closeAdd(){ $('addModal').style.display='none'; }
+function toggleCountry() {
+  const by = $('pCountry').value === 'Беларусь';
+  $('pOblastWrap').style.display = by ? 'block' : 'none';
+  $('pRegionWrap').style.display = by ? 'none' : 'block';
+}
+var PICK_MODE = false;
+function pickOnMap() {
+  closeAdd();
+  PICK_MODE = true;
+  if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
+  setTimeout(function(){ alert('Кликните по карте в нужном месте'); }, 200);
+}
+function fillGeo() {
+  if (!navigator.geolocation) {
+    $('geoHint').textContent = ' — геолокация не поддерживается, укажите на карте';
+    return;
+  }
+  $('geoHint').textContent = ' — определяем...';
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    $('pLat').value = pos.coords.latitude.toFixed(6);
+    $('pLng').value = pos.coords.longitude.toFixed(6);
+    $('geoHint').textContent = ' — координаты подставлены';
+  }, function(err) {
+    $('geoHint').textContent = ' — не удалось определить ('+
+      (err && err.message ? err.message : 'нет доступа')+
+      '). Разрешите местоположение для сайта (значок замка в адресной строке) или укажите на карте';
+  }, { enableHighAccuracy: true, timeout: 10000 });
+}
+function submitPoint() {
+  const u = getUser();
+  const data = {
+    user: u.name,
+    country: $('pCountry').value,
+    name: $('pName').value.trim(),
+    oblast: $('pCountry').value === 'Беларусь' ? $('pOblast').value : $('pRegion').value.trim(),
+    city: $('pCity').value.trim(),
+    address: $('pAddress').value.trim(),
+    phone: $('pPhone').value.trim(),
+    openTime: $('pOpen').value.trim() || '08:00',
+    closeTime: $('pClose').value.trim() || '20:00',
+    ramps: parseInt($('pRamps').value) || 1,
+    lat: parseFloat($('pLat').value.trim().replace(',', '.')),
+    lng: parseFloat($('pLng').value.trim().replace(',', '.'))
+  };
+  if (!data.name || !data.city || !data.address || isNaN(data.lat) || isNaN(data.lng)) {
+    $('addErr').textContent = 'Заполните название, город, адрес и координаты (Я на месте или Указать на карте)';
+    return;
+  }
+  data.cars = 0; data.onRamp = 0; data.queue = 0;
+  data.freeRamps = data.ramps; data.status = 'free';
+  data.people = []; data.avgStars = 0; data.votes = 0; data.avgMin = 0; data.cntCars = 0;
+  data.ts = nowMs();
+  db.collection('points').add(data).then(function(){
+    closeAdd();
+    $('pName').value=''; $('pCity').value=''; $('pAddress').value='';
+    $('pPhone').value=''; $('pRegion').value='';
+    $('pLat').value=''; $('pLng').value=''; $('pRamps').value=1;
+    $('geoHint').textContent = '';
+  }).catch(function(err){ $('addErr').textContent = 'Ошибка: '+err; });
+}
+
+/* ---------- Чат ---------- */
+function openChatById(pointId) {
+  const p = DATA.find(function(x){ return x.id === pointId; });
+  if (p) openChat(p);
+}
+function openChat(p) {
+  activePoint = p.id;
+  $('chatTitle').textContent = 'Чат: ' + p.name;
+  resetChatInputs();
+  $('chatModal').style.display = 'flex';
+  applyMute();
+  if (CHAT_BANNED) showMuteScreen('chat');
+  loadChat();
+}
+function openIdeas() {
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  activePoint = 'ideas';
+  $('chatTitle').textContent = '💡 Идеи и предложения';
+  resetChatInputs();
+  $('chatModal').style.display = 'flex';
+  applyMute();
+  if (CHAT_BANNED) showMuteScreen('chat');
+  loadChat();
+}
+function resetChatInputs() {
+  $('chatFile').value=''; $('camInput').value=''; $('vidInput').value='';
+  $('voiceFile').value=''; $('attachName').textContent='';
+}
+function closeChat() {
+  $('chatModal').style.display = 'none';
+  activePoint = null;
+  if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+}
+function dayKey(ms) {
+  const d = new Date(ms);
+  return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();
+}
+function dayTitle(ms) {
+  const d = new Date(ms);
+  const now = new Date();
+  if (dayKey(ms) === dayKey(now.getTime())) return 'Сегодня';
+  const y = new Date(now.getTime() - 86400000);
+  if (dayKey(ms) === dayKey(y.getTime())) return 'Вчера';
+  const p = function(n){ return n < 10 ? '0'+n : n; };
+  return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear();
+}
+function renderMsgs(msgs) {
+  let html = '';
+  let lastDay = '';
+  msgs.forEach(function(m, idx) {
+    const dk = dayKey(m.time);
+    if (dk !== lastDay) {
+      html += '<div class="msgdate"><span>'+esc(dayTitle(m.time))+'</span></div>';
+      lastDay = dk;
+    }
+    let media = '';
+    if (m.fileId) {
+      const name = String(m.fileName||'');
+      const isAudio = /\.(m4a|webm|mp3|ogg|aac|wav)$/i.test(name) || (m.fileMime||'').indexOf('audio')===0;
+      const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(name) || (m.fileMime||'').indexOf('image')===0;
+      const isVideo = /\.(mp4|mov|avi|3gp|mkv|webm)$/i.test(name) && (m.fileMime||'').indexOf('video')===0;
+      if (isAudio) {
+        media = '<audio controls preload="none" src="'+driveAudio(m.fileUrl||'')+'"></audio>';
+      } else if (isImage) {
+        media = '<img class="thumbimg" src="'+driveThumb(m.fileUrl)+
+                '" onclick="expandPhoto(this, '+idx+')">';
+      } else if (isVideo) {
+        media = '<div class="vidthumb" onclick="playVideo('+idx+')">'+
+                '<span class="ic">🎬</span>'+
+                '<span><span class="t">Видео</span><br>'+
+                '<span class="d">нажмите, чтобы посмотреть</span></span></div>';
+      } else {
+        media = '<a class="filelink" href="'+m.fileUrl+'" target="_blank">📎 Файл: открыть</a>';
+      }
+    }
+    html += '<div class="msg" data-idx="'+idx+'">'+
+            '<span class="who">'+esc(m.user)+':</span>'+
+            roleBadge(m.role, true)+' '+
+            esc(m.text)+'<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
+  });
+  $('chatMsgs').innerHTML = html || '<i>Сообщений пока нет</i>';
+  LAST_MSGS = msgs;
+  $('chatMsgs').scrollTop = $('chatMsgs').scrollHeight;
+}
+function loadChat() {
+  if (!activePoint || !db) return;
+  if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  chatUnsub = db.collection('msgs').where('pointId','==',activePoint)
+    .limit(200)
+    .onSnapshot(function(snap) {
+      const arr = [];
+      snap.forEach(function(d){ arr.push(d.data()); });
+      arr.sort(function(a,b){ return a.time - b.time; });
+      renderMsgs(arr);
+    }, function(err){ console.log('chat', err); });
+}
+function expandPhoto(img, idx) {
+  const m = LAST_MSGS[idx];
+  if (!m) return;
+  img.className = 'bigimg';
+  img.src = driveThumb(m.fileUrl);
+  img.onclick = function(){ window.open(m.fileUrl,'_blank'); };
+}
+function playVideo(idx) {
+  const m = LAST_MSGS[idx];
+  if (!m) return;
+  const box = document.querySelector('.msg[data-idx="'+idx+'"] .vidthumb');
+  if (!box) return;
+  const v = document.createElement('video');
+  v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
+  v.src = driveVideo(m.fileUrl);
+  box.replaceWith(v);
+  v.play().catch(function(){});
+}
+
+/* сжатие фото */
+function compressImage(file, maxSize, callback) {
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = function() {
+    URL.revokeObjectURL(url);
+    const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width*scale);
+    canvas.height = Math.round(img.height*scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(function(blob) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        callback({ data: String(e.target.result).split(',')[1],
+                   name: (file.name||'фото.jpg').replace(/\.\w+$/,'')+'.jpg',
+                   type: 'image/jpeg' });
+      };
+      reader.readAsDataURL(blob);
+    }, 'image/jpeg', 0.7);
+  };
+  img.src = url;
+}
+
+/* отправка сообщения с файлом */
+function pushMsg(data, onDone) {
+  db.collection('msgs').add({
+    pointId: data.pointId, user: data.user, role: data.role,
+    text: data.text || '', time: nowMs(),
+    fileId: data.fileId || '', fileUrl: data.fileUrl || '',
+    fileName: data.fileName || '', fileMime: data.mime || ''
+  }).then(onDone).catch(function(err){ alert('Ошибка отправки: '+err); });
+}
+
+function sendVoiceFile(f) {
+  if (!f) return;
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+  $('voiceFile').value = '';
+  $('attachName').textContent = 'Отправляем голосовое...';
+  uploadFile(f, null, function(res) {
+    $('attachName').textContent = '';
+    if (!res.ok) { alert('Ошибка: '+res.error); return; }
+    pushMsg({ pointId: activePoint, user: u.name, role: u.role,
+              fileName: f.name || 'голос.m4a', fileId: res.id, fileUrl: res.url,
+              mime: f.type || 'audio/mpeg' });
+  });
+}
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+function sendChat() {
+  const btn = $('sendBtn');
+  if (btn.disabled) return;
+  const u = getUser();
+  const text = $('chatText').value.trim();
+  const f = $('camInput').files[0] || $('vidInput').files[0] || $('chatFile').files[0];
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (!text && !f) { alert('Напишите сообщение или снимите фото/видео'); return; }
+  if (!activePoint) return;
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Отправляем...';
+  function done() { btn.disabled = false; btn.textContent = 'Отправить'; }
+
+  if (f && f.type && f.type.indexOf('image/') === 0) {
+    compressImage(f, 1280, function(p) {
+      $('chatText').value = '';
+      $('attachName').textContent = 'Отправляем фото...';
+      const blob = new Blob([b64ToBytes(p.data)], { type: 'image/jpeg' });
+      uploadFile(new File([blob], p.name, { type: 'image/jpeg' }), null, function(res) {
+        $('attachName').textContent = ''; done();
+        if (!res.ok) { alert('Ошибка: '+res.error); return; }
+        $('camInput').value=''; $('vidInput').value=''; $('chatFile').value='';
+        pushMsg({ pointId: activePoint, user: u.name, role: u.role, text: text,
+                  fileName: p.name, fileId: res.id, fileUrl: res.url, mime: 'image/jpeg' });
+      });
+    });
+  } else if (f && f.type && f.type.indexOf('video/') === 0) {
+    if (f.size > MAX_VIDEO_MB * 1024 * 1024) {
+      done();
+      alert('Видео больше '+MAX_VIDEO_MB+' МБ — снимите короче (примерно до 12 секунд).');
+      return;
+    }
+    $('chatText').value = '';
+    $('attachName').textContent = 'Отправляем видео...';
+    uploadFile(f, null, function(res) {
+      $('attachName').textContent = ''; done();
+      if (!res.ok) { alert('Ошибка: '+res.error); return; }
+      $('vidInput').value=''; $('camInput').value=''; $('chatFile').value='';
+      pushMsg({ pointId: activePoint, user: u.name, role: u.role, text: text,
+                fileName: f.name, fileId: res.id, fileUrl: res.url, mime: f.type });
+    });
+  } else if (f) {
+    $('chatText').value = '';
+    $('attachName').textContent = 'Отправляем файл...';
+    uploadFile(f, null, function(res) {
+      $('attachName').textContent = ''; done();
+      if (!res.ok) { alert('Ошибка: '+res.error); return; }
+      $('chatFile').value='';
+      pushMsg({ pointId: activePoint, user: u.name, role: u.role, text: text,
+                fileName: f.name, fileId: res.id, fileUrl: res.url, mime: f.type });
+    });
+  } else {
+    $('chatText').value = '';
+    pushMsg({ pointId: activePoint, user: u.name, role: u.role, text: text }, done);
+  }
+}
+
+/* ---------- РАЦИЯ ---------- */
+var radioOpen = false;
+var radioQueue = [], radioPlaying = false;
+var radioAudio = null, radioCtx = null;
+var playedKeys = {};
+var radioFirstSync = true, radioLast = 0;
+var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0ZQQAAAAA';
+
+function unlockRadio() {
+  try {
+    if (!radioAudio) radioAudio = new Audio();
+    radioAudio.src = SILENT_WAV;
+    radioAudio.play().catch(function(){});
+  } catch(e){}
+}
+function radioBeep() {
+  try {
+    if (!radioCtx) radioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (radioCtx.state === 'suspended') radioCtx.resume();
+    const osc = radioCtx.createOscillator();
+    const gain = radioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = 880; gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(radioCtx.destination);
+    osc.start(); setTimeout(function(){ osc.stop(); }, 180);
+  } catch(e){}
+}
+function openRadio() {
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  $('radioModal').style.display = 'flex';
+  switchRadioTab('live');
+  $('radioMsgs').innerHTML = '';
+  radioLast = 0; radioQueue = []; playedKeys = {}; radioFirstSync = true;
+  radioOpen = true;
+  markMeOnline();
+  radioBeep();
+  unlockRadio();
+  applyMute();
+  if (RADIO_BANNED) showMuteScreen('radio');
+  startRadioWatch();
+}
+function closeRadio() {
+  radioOpen = false;
+  if (radioUnsub) { radioUnsub(); radioUnsub = null; }
+  stopRecording(true);
+  stopCurrentRadio();
+  $('radioModal').style.display = 'none';
+}
+function stopCurrentRadio() {
+  if (radioAudio) {
+    try { radioAudio.pause(); } catch(e){}
+    radioAudio.removeAttribute('src');
+  }
+  radioPlaying = false;
+}
+function switchRadioTab(tab) {
+  $('tabLive').classList.toggle('on', tab === 'live');
+  $('tabNear').classList.toggle('on', tab === 'near');
+  $('paneLive').classList.toggle('on', tab === 'live');
+  $('paneNear').classList.toggle('on', tab === 'near');
+}
+
+/* живой эфир: новые чужие записи автоиграются, свои — по нажатию */
+function startRadioWatch() {
+  if (radioUnsub) radioUnsub();
+  radioUnsub = db.collection('msgs').where('pointId','==','radio').limit(100)
+    .onSnapshot(function(snap) {
+      if (!radioOpen) return;
+      const arr = [];
+      snap.forEach(function(d){ arr.push(d.data()); });
+      arr.sort(function(a,b){ return a.time - b.time; });
+      const me = getUser().name;
+      const isSync = radioFirstSync;
+      arr.forEach(function(m) {
+        const key = (m.user||'')+'|'+m.time;
+        if (playedKeys[key]) return;
+        playedKeys[key] = true;
+        renderRadioMsg(m);
+        if (!isSync && m.user !== me) {
+          radioLast = Math.max(radioLast, m.time);
+          radioQueue.push({ url: m.fileUrl });
+        }
+      });
+      if (!isSync) playNextRadio();
+      radioFirstSync = false;
+    }, function(){ /* тихо */ });
+}
+
+function renderRadioMsg(m) {
+  const me = getUser().name;
+  const id = driveId(m.fileUrl || '');
+  const row = document.createElement('div');
+  row.className = 'rmsg' + (m.user === me ? ' mine' : '') + (id ? ' clickable' : '');
+  row.innerHTML = '<span class="who">'+esc(m.user||'')+'</span>'+
+    (id ? '<span class="replay" title="Прослушать">▶</span>' : '')+
+    '<span class="when">'+fmtDT(m.time)+'</span>';
+  if (id) {
+    row.onclick = function() {
+      stopCurrentRadio();
+      radioQueue = [];
+      playRadioUrl(m.fileUrl, null, true);
+    };
+  }
+  const box = $('radioMsgs');
+  box.appendChild(row);
+  while (box.children.length > 30) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function playNextRadio() {
+  if (radioPlaying || !radioQueue.length) return;
+  radioPlaying = true;
+  const item = radioQueue.shift();
+  playRadioUrl(item.url, function() {
+    radioPlaying = false;
+    playNextRadio();
+  }, false);
+}
+
+function playRadioUrl(url, onEnd, openOnFail) {
+  stopCurrentRadio();
+  unlockRadio();
+  const id = driveId(url);
+  if (!id) { if (onEnd) onEnd(); return; }
+  if (!radioAudio) radioAudio = new Audio();
+  radioAudio.src = 'https://drive.google.com/uc?export=download&id=' + id;
+  const cleanup = function() {
+    radioAudio.removeAttribute('src');
+    radioPlaying = false;
+    if (onEnd) onEnd();
+  };
+  radioAudio.onended = cleanup;
+  radioAudio.onerror = function() {
+    if (openOnFail) window.open('https://drive.google.com/file/d/'+id+'/view','_blank');
+    cleanup();
+  };
+  radioAudio.play().catch(function() {
+    if (openOnFail) window.open('https://drive.google.com/file/d/'+id+'/view','_blank');
+    cleanup();
+  });
+}
+
+/* открыт рацию — на связи */
+function markMeOnline() {
+  const u = getUser();
+  if (!u.name || !db) return;
+  const radius = $('radioRadius') ? $('radioRadius').value : 3;
+  const write = function(lat, lng) {
+    db.collection('loc').doc(u.name).set({
+      name: u.name, role: u.role, lat: lat, lng: lng,
+      radiusKm: parseFloat(radius), ts: nowMs()
+    }, { merge: true });
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(function(pos) {
+      write(pos.coords.latitude, pos.coords.longitude);
+    }, function(){}, { enableHighAccuracy: true, timeout: 8000 });
+  }
+}
+
+/* ЗАПИСЬ в эфир: повторное нажатие останавливает и отправляет */
+var mediaRec = null, recChunks = [], recTimer = null, recStart = 0;
+
+function setPttUi(recording) {
+  const btn = $('pttBtn');
+  btn.classList.toggle('rec', recording);
+  btn.textContent = recording ? '■ СТОП' : '🎙 ГОВОРИТЬ';
+}
+
+function stopRecording(silent) {
+  if (recTimer) { clearInterval(recTimer); recTimer = null; }
+  if (mediaRec && mediaRec.state === 'recording') {
+    mediaRec._silent = silent;
+    try { mediaRec.stop(); } catch(e){}
+  }
+  setPttUi(false);
+  if (silent && $('pttHint')) $('pttHint').textContent = 'Нажмите «Говорить» — запись начнётся. Нажмите ещё раз — остановится и уйдёт в эфир';
+}
+
+function startRadioRecording() {
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (RADIO_BANNED) {
+    $('pttHint').textContent = '🔇 Вам запрещено выходить в эфир — мут рации от администратора';
+    return;
+  }
+  radioBeep();
+  unlockRadio();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('pttHint').textContent = 'Запись не поддерживается — используйте «Файл с диктофона»';
+    return;
+  }
+  $('pttHint').textContent = 'Готовим микрофон...';
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+    recChunks = [];
+    try { mediaRec = new MediaRecorder(stream); }
+    catch(e) {
+      try { mediaRec = new MediaRecorder(stream, { mimeType: 'audio/webm' }); }
+      catch(e2) { $('pttHint').textContent = 'Запись не поддерживается на этом устройстве'; return; }
+    }
+    mediaRec.ondataavailable = function(e) { if (e.data && e.data.size) recChunks.push(e.data); };
+    mediaRec.onstop = function() {
+      stream.getTracks().forEach(function(t){ t.stop(); });
+      setPttUi(false);
+      const secs = Math.round((nowMs() - recStart)/1000);
+      if (mediaRec._silent) return;
+      const blob = new Blob(recChunks, { type: mediaRec.mimeType || 'audio/webm' });
+      const ext = (mediaRec.mimeType||'').indexOf('mp4') >= 0 ? 'm4a' : 'webm';
+      sendRadioBlob(blob, 'эфир-' + fmtDT(nowMs()).replace(/[.: ]/g,'-') + '.' + ext, secs);
+    };
+    mediaRec.start();
+    recStart = nowMs();
+    setPttUi(true);
+    $('pttHint').textContent = '🔴 В ЭФИРЕ — говорите. Нажмите кнопку ещё раз, чтобы закончить';
+    let left = MAX_RADIO_SEC;
+    recTimer = setInterval(function() {
+      left--;
+      if (left <= 0) {
+        $('pttHint').textContent = 'Отправляем запись в эфир...';
+        stopRecording(false);
+      } else {
+        $('pttHint').textContent = '🔴 В ЭФИРЕ — до лимита: '+left+' сек. Повторное нажатие — стоп';
+      }
+    }, 1000);
+  }).catch(function() {
+    setPttUi(false);
+    $('pttHint').textContent = 'Микрофон недоступен. Разрешите доступ (значок замка в адресной строке)';
+  });
+}
+/* ГЛАВНАЯ ПРАВКА: кнопка работает как переключатель —
+   первое нажатие начинает запись, второе останавливает и отправляет */
+$('pttBtn').addEventListener('click', function() {
+  if (mediaRec && mediaRec.state === 'recording') {
+    $('pttHint').textContent = 'Отправляем запись в эфир...';
+    stopRecording(false);
+    return;
+  }
+  if (mediaRec && mediaRec.state === 'inactive') mediaRec = null;
+  startRadioRecording();
+});
+
+function sendRadioBlob(blob, name, secs) {
+  const u = getUser();
+  if (RADIO_BANNED) { $('pttHint').textContent = '🔇 Мут рации — эфир закрыт для вас'; return; }
+  $('pttHint').textContent = 'Отправляем запись ('+secs+' сек)...';
+  const file = new File([blob], name, { type: blob.type || 'audio/webm' });
+  uploadFile(file, null, function(res) {
+    if (!res.ok) { $('pttHint').textContent = 'Ошибка: '+res.error; return; }
+    $('pttHint').textContent = 'Передано в эфир ✓';
+    db.collection('msgs').add({
+      pointId: 'radio', user: u.name, role: u.role,
+      text: '', time: nowMs(), fileId: res.id, fileUrl: res.url,
+      fileName: name, fileMime: file.type || 'audio/webm'
+    }).catch(function(err){ $('pttHint').textContent = 'Ошибка: '+err; });
+  });
+}
+
+/* запасной путь: готовый файл с диктофона */
+function sendRadioFile() {
+  const f = document.getElementById('radioFile').files[0];
+  if (!f) return;
+  const u = getUser();
+  if (RADIO_BANNED) {
+    $('pttHint').textContent = '🔇 Вам запрещено выходить в эфир — мут рации от администратора';
+    return;
+  }
+  $('pttHint').textContent = 'Отправляем файл...';
+  uploadFile(f, null, function(res) {
+    if (!res.ok) { $('pttHint').textContent = 'Ошибка: '+res.error; return; }
+    document.getElementById('radioFile').value = '';
+    $('pttHint').textContent = 'Передано в эфир ✓';
+    db.collection('msgs').add({
+      pointId: 'radio', user: u.name, role: u.role,
+      text: '', time: nowMs(), fileId: res.id, fileUrl: res.url,
+      fileName: f.name, fileMime: f.type || 'audio/mpeg'
+    });
+  });
+}
+
+/* ---------- Кто рядом ---------- */
+function scanDrivers() {
+  const u = getUser();
+  if (!navigator.geolocation) {
+    $('drvList').textContent = 'Геолокация не поддерживается на этом устройстве';
+    return;
+  }
+  $('drvList').textContent = 'Определяем ваше местоположение...';
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    const lat = pos.coords.latitude, lng = pos.coords.longitude;
+    $('drvList').textContent = 'Ищем водителей рядом...';
+    db.collection('loc').limit(200).get().then(function(snap) {
+      const R = parseFloat($('radiusSel').value);
+      const found = [];
+      snap.forEach(function(d) {
+        const x = d.data();
+        if (!x.lat || x.name === u.name) return;
+        if (nowMs() - x.ts > 86400000) return;
+        const dist = Math.sqrt(Math.pow((x.lat-lat)*111, 2) +
+          Math.pow((x.lng-lng)*111*Math.cos(lat*Math.PI/180), 2));
+        if (dist <= R) found.push({ user: x.name, dist: dist.toFixed(1) });
+      });
+      found.sort(function(a,b){ return a.dist - b.dist; });
+      if (!found.length) {
+        $('drvList').innerHTML = 'Пока никого в радиусе '+esc($('radiusSel').value)+' км.<br>'+
+          '<span style="font-size:12px;color:#777">Пусть второй водитель откроет рацию — '+
+          'координаты уйдут сами.</span>';
+        return;
+      }
+      $('drvList').innerHTML = found.map(function(d) {
+        return '<div class="drvitem" onclick="openDm(\''+esc(d.user)+'\')">'+
+          '<span><b>'+esc(d.user)+'</b></span>'+
+          '<span style="color:#2980b9;font-weight:bold">'+d.dist+' км</span></div>';
+      }).join('');
+    });
+  }, function() {
+    $('drvList').textContent = 'Не удалось определить местоположение — разрешите геолокацию (значок замка в адресной строке)';
+  }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+/* ---------- Личные диалоги ---------- */
+var activePeer = null;
+function openDm(peer) {
+  activePeer = peer;
+  $('radioModal').style.display = 'none';
+  radioOpen = false;
+  if (radioUnsub) { radioUnsub(); radioUnsub = null; }
+  stopRecording(true);
+  stopCurrentRadio();
+  $('dmTitle').textContent = '📻 Диалог: ' + peer;
+  $('dmText').value = '';
+  $('dmModal').style.display = 'flex';
+  applyMute();
+  if (dmUnsub) dmUnsub();
+  dmUnsub = db.collection('dm').limit(300).onSnapshot(function(snap) {
+    const me = getUser().name;
+    const arr = [];
+    snap.forEach(function(d) {
+      const m = d.data();
+      if ((m.from === me && m.to === activePeer) ||
+          (m.from === activePeer && m.to === me)) arr.push(m);
+    });
+    arr.sort(function(a,b){ return a.time - b.time; });
+    $('dmMsgs').innerHTML = arr.map(function(m) {
+      const mine = m.from === me;
+      let media = '';
+      if (m.fileId) {
+        media = '<audio controls preload="none" src="'+driveAudio(m.fileUrl)+'"></audio>';
+      }
+      return '<div class="msg" style="'+(mine?'background:#e8f6ee; margin-left:40px;':'')+'">'+
+        '<span class="who">'+esc(m.from)+':</span> '+esc(m.text)+
+        '<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
+    }).join('') || '<i>Сообщений пока нет</i>';
+    $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
+  });
+}
+function sendDmVoice(f) {
+  if (!f || !activePeer) return;
+  const u = getUser();
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+  $('dmVoice').value = '';
+  uploadFile(f, null, function(res) {
+    if (!res.ok) { alert('Ошибка: '+res.error); return; }
+    db.collection('dm').add({ from: u.name, to: activePeer, text: '', time: nowMs(),
+      fileId: res.id, fileUrl: res.url, fileName: f.name, fileMime: f.type });
+  });
+}
+function sendDmMsg() {
+  const u = getUser();
+  const text = $('dmText').value.trim();
+  if (!activePeer) return;
+  if (!text) { alert('Напишите сообщение'); return; }
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+  $('dmText').value = '';
+  db.collection('dm').add({ from: u.name, to: activePeer, text: text, time: nowMs() })
+    .catch(function(err){ alert('Ошибка: '+err); });
+}
+function closeDm() {
+  if (dmUnsub) { dmUnsub(); dmUnsub = null; }
+  activePeer = null;
+  $('dmModal').style.display = 'none';
+}
+
+/* ---------- Муты ---------- */
+function applyMute() {
+  $('chatMuteNote').style.display = CHAT_BANNED ? 'block' : 'none';
+  $('chatText').disabled = CHAT_BANNED;
+  $('sendBtn').disabled = CHAT_BANNED;
+  $('dmMuteNote').style.display = CHAT_BANNED ? 'block' : 'none';
+  $('dmText').disabled = CHAT_BANNED;
+  $('radioMuteNote').style.display = RADIO_BANNED ? 'block' : 'none';
+  $('pttBtn').disabled = RADIO_BANNED;
+  $('radioFileLbl').style.opacity = RADIO_BANNED ? '.5' : '1';
+  if (RADIO_BANNED) {
+    $('pttHint').textContent = '🔇 Вам запрещено выходить в эфир — мут рации от администратора';
+  }
+}
+var MUTE_INFO = { chat: null, radio: null };
+function showMuteScreen(kind) {
+  const info = kind === 'radio' ? MUTE_INFO.radio : MUTE_INFO.chat;
+  if (!info) return;
+  $('muteIcon').textContent = kind === 'radio' ? '🎙' : '💬';
+  $('muteTitle').textContent = kind === 'radio'
+    ? 'Вас забанили в рации' : 'Вас забанили в чатах';
+  $('muteText').innerHTML =
+    esc(info.reason || 'Причина не указана') + '<br>'+
+    '<span style="font-size:13px;color:#777">'+
+    (info.until ? 'Срок: до '+fmtDT(info.until) : 'Срок: навсегда')+'</span>';
+  $('muteModal').style.display = 'flex';
+}
+
+/* живая проверка бана: слушаем свой документ */
+function watchMe() {
+  if (meUnsub) meUnsub();
+  if (!USER_PHONE || !db) return;
+  meUnsub = db.collection('users').doc(USER_PHONE).onSnapshot(function(snap) {
+    const res = snap.data();
+    if (!res) return;
+    const active = function(t, until){ return t ? (until === 0 || until > nowMs()) : false; };
+    if (res.banned && (res.banUntil === 0 || res.banUntil > nowMs())) {
+      showBanScreen(res.banReason, res.banUntil);
+    } else {
+      $('banModal').style.display = 'none';
+    }
+    MUTE_INFO.chat = active(res.chatBanned, res.chatBanUntil)
+      ? { reason: res.chatBanReason, until: res.chatBanUntil } : null;
+    MUTE_INFO.radio = active(res.radioBanned, res.radioBanUntil)
+      ? { reason: res.radioBanReason, until: res.radioBanUntil } : null;
+    const chatChanged = CHAT_BANNED !== !!MUTE_INFO.chat;
+    const radioChanged = RADIO_BANNED !== !!MUTE_INFO.radio;
+    CHAT_BANNED = !!MUTE_INFO.chat;
+    RADIO_BANNED = !!MUTE_INFO.radio;
+    if (chatChanged && CHAT_BANNED) showMuteScreen('chat');
+    if (radioChanged && RADIO_BANNED) showMuteScreen('radio');
+    if (chatChanged || radioChanged) applyMute();
+  });
+}
+
+/* ---------- Админ ---------- */
+var ADM_FILTER = 'all';
+function updateAdminBtn() {
+  $('btnAdmin').style.display = isAdmin() ? 'inline-block' : 'none';
+}
+function admFilter(f) {
+  ADM_FILTER = f;
+  $('admFAll').classList.toggle('on', f === 'all');
+  $('admFFull').classList.toggle('on', f === 'full');
+  $('admFChat').classList.toggle('on', f === 'chat');
+  $('admFRadio').classList.toggle('on', f === 'radio');
+  renderAdmUsers();
+}
+function openAdmin() {
+  $('admErr').textContent = '';
+  $('admName').value = '';
+  $('admReason').value = '';
+  $('admHours').value = '0';
+  $('admType').value = 'full';
+  admFilter('all');
+  $('admModal').style.display = 'flex';
+  $('admUsers').innerHTML = '<i>Загружаем список...</i>';
+  refreshUsers(function(){ renderAdmUsers(); });
+}
+function refreshUsers(cb) {
+  db.collection('users').limit(300).get().then(function(snap) {
+    USERS = [];
+    snap.forEach(function(d){
+      const u = d.data();
+      u._id = d.id;
+      USERS.push(u);
+    });
+    if (cb) cb();
+  }).catch(function(){ if (cb) cb(); });
+}
+function renderAdmUsers() {
+  if (!USERS.length) { $('admUsers').innerHTML = '<i>Пока никого нет</i>'; return; }
+  const q = ($('admName').value||'').trim().toLowerCase();
+  const qDigits = digits(q);
+  const items = USERS.filter(function(u) {
+    if (ADM_FILTER === 'full' && !activeBan(u.banned, u.banUntil)) return false;
+    if (ADM_FILTER === 'chat' && !activeBan(u.chatBanned, u.chatBanUntil)) return false;
+    if (ADM_FILTER === 'radio' && !activeBan(u.radioBanned, u.radioBanUntil)) return false;
+    if (!q) return true;
+    const nm = String(u.name||'').toLowerCase();
+    const ph = digits(u.phone);
+    return nm.indexOf(q) >= 0 || (qDigits && ph.indexOf(qDigits) >= 0);
+  });
+  if (!items.length) { $('admUsers').innerHTML = '<i>В этой категории никого нет</i>'; return; }
+  $('admUsers').innerHTML = items.map(function(u) {
+    const sub = [];
+    if (activeBan(u.banned, u.banUntil)) {
+      sub.push('🚫 полностью' + (u.banUntil ? ' · до '+fmtDT(u.banUntil) : ' · навсегда'));
+      if (u.banReason) sub.push('«'+esc(u.banReason)+'»');
+    }
+    if (activeBan(u.chatBanned, u.chatBanUntil)) {
+      sub.push('💬 мут чатов' + (u.chatBanUntil ? ' · до '+fmtDT(u.chatBanUntil) : ' · навсегда'));
+      if (u.chatBanReason) sub.push('«'+esc(u.chatBanReason)+'»');
+    }
+    if (activeBan(u.radioBanned, u.radioBanUntil)) {
+      sub.push('🎙 мут рации' + (u.radioBanUntil ? ' · до '+fmtDT(u.radioBanUntil) : ' · навсегда'));
+      if (u.radioBanReason) sub.push('«'+esc(u.radioBanReason)+'»');
+    }
+    const style = [];
+    if (activeBan(u.chatBanned, u.chatBanUntil) && !activeBan(u.banned, u.banUntil))
+      style.push('background:#fdf6e3;');
+    if (activeBan(u.radioBanned, u.radioBanUntil) && !activeBan(u.banned, u.banUntil))
+      style.push('background:#fdf0f0;');
+    return '<div class="admusr'+(activeBan(u.banned,u.banUntil)?' banned':'')+
+      '" onclick="pickAdmUser(\''+esc(u.phone||u.name)+'\')" style="'+style.join('')+'">'+
+      '<span style="min-width:0;"><b>'+esc(u.name)+'</b><br>'+
+      '<span class="sub">'+sub.join(' · ')+'</span></span>'+
+      '<span class="ph">'+esc(u.phone||'нет номера')+'</span></div>';
+  }).join('');
+}
+function activeBan(t, until) { return t ? (until === 0 || until > nowMs()) : false; }
+function pickAdmUser(value) {
+  $('admName').value = value;
+  renderAdmUsers();
+}
+function findUserDoc(value) {
+  const qd = digits(value);
+  const q = String(value).trim().toLowerCase();
+  return USERS.find(function(u) {
+    return digits(u.phone) === qd || String(u.name||'').toLowerCase() === q;
+  });
+}
+function doBan(ban) {
+  const value = $('admName').value.trim();
+  if (!value) { $('admErr').textContent = 'Введите имя или телефон'; return; }
+  const target = findUserDoc(value);
+  if (!target) { $('admErr').textContent = 'Пользователь не найден — проверьте имя или телефон'; return; }
+  if (ban && target._id === USER_PHONE) {
+    $('admErr').textContent = 'Себя банить нельзя 🙂';
+    return;
+  }
+  const type = $('admType').value;
+  const hours = parseInt($('admHours').value);
+  const until = hours > 0 ? nowMs() + hours*3600000 : 0;
+  const reason = $('admReason').value;
+  const patch = {};
+  if (ban) {
+    if (type === 'full') { patch.banned = true; patch.banUntil = until; patch.banReason = reason; }
+    if (type === 'chat') { patch.chatBanned = true; patch.chatBanUntil = until; patch.chatBanReason = reason; }
+    if (type === 'radio') { patch.radioBanned = true; patch.radioBanUntil = until; patch.radioBanReason = reason; }
+  } else {
+    patch.banned = false; patch.chatBanned = false; patch.radioBanned = false;
+  }
+  db.collection('users').doc(target._id).set(patch, { merge: true }).then(function() {
+    $('admErr').textContent = ban
+      ? 'Забанен: ' + (target.name || value) + ' ✓'
+      : 'Сняты все баны и муты ✓';
+    refreshUsers(function(){ renderAdmUsers(); });
+  }).catch(function(err){ $('admErr').textContent = 'Ошибка: '+err; });
+}
+
+/* ---------- Экран бана ---------- */
+function showBanScreen(reason, until) {
+  $('banReason').textContent = reason || 'Причина не указана';
+  $('banUntil').textContent = until
+    ? 'Срок бана: до '+fmtDT(until) : 'Срок: навсегда';
+  $('banModal').style.display = 'flex';
+}
+
+/* ---------- Старт ---------- */
+function boot() {
+  loadUser();
+  if (!initDB()) return;
+  updateAuthUi();
+  /* точки — живые */
+  db.collection('points').limit(300).onSnapshot(function(snap) {
+    DATA = [];
+    snap.forEach(function(d){
+      const p = d.data();
+      p.id = d.id;
+      DATA.push(p);
+    });
+    if (!map) loadMap(); else renderMap();
+    fillCountries();
+    renderPoints();
+  }, function(err) {
+    $('points').innerHTML =
+      '<div class="err">❌ Ошибка базы: '+esc(err && err.message ? err.message : String(err))+
+      '<br>Проверьте, что правила Firestore разрешают чтение и запись.</div>';
+  });
+  /* мои события */
+  function loadMine() {
+    const u = getUser();
+    if (!u.name) { MINE = []; renderPoints(); return; }
+    db.collection('events').where('user','==',u.name).limit(50).get().then(function(snap) {
+      MINE = [];
+      snap.forEach(function(d) {
+        const e = d.data();
+        if (!e.outAt) { e.id = d.id; MINE.push(e); }
+      });
+      renderPoints();
+    });
+  }
+  loadMine();
+  setInterval(loadMine, 30000);
+  initReg();
+  refreshUsers();
+}
+$('radioRadius').addEventListener('change', markMeOnline);
+boot();
+</script>
+</body>
+</html>
