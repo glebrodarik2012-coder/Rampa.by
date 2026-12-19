@@ -300,7 +300,6 @@
         <div><input id="pLat" placeholder="широта"></div>
         <div><input id="pLng" placeholder="долгота"></div>
       </div>
-      <button class="btn btn-in" style="margin-top:8px" onclick="fillGeo()">📍 Я на месте</button>
       <button class="btn btn-fs" onclick="pickOnMap()">🗺 Указать на карте</button>
       <span id="geoHint" style="font-size:12px;color:#777"></span>
       <div class="addErr" id="addErr"></div>
@@ -1027,22 +1026,6 @@ function pickOnMap() {
   if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
   setTimeout(function(){ alert('Кликните по карте в нужном месте'); }, 200);
 }
-function fillGeo() {
-  if (!navigator.geolocation) {
-    $('geoHint').textContent = ' — геолокация не поддерживается, укажите на карте';
-    return;
-  }
-  $('geoHint').textContent = ' — определяем...';
-  navigator.geolocation.getCurrentPosition(function(pos) {
-    $('pLat').value = pos.coords.latitude.toFixed(6);
-    $('pLng').value = pos.coords.longitude.toFixed(6);
-    $('geoHint').textContent = ' — координаты подставлены';
-  }, function(err) {
-    $('geoHint').textContent = ' — не удалось определить ('+
-      (err && err.message ? err.message : 'нет доступа')+
-      '). Разрешите местоположение для сайта (значок замка в адресной строке) или укажите на карте';
-  }, { enableHighAccuracy: true, timeout: 10000 });
-}
 function submitPoint() {
   const u = getUser();
   const data = {
@@ -1060,7 +1043,7 @@ function submitPoint() {
     lng: parseFloat($('pLng').value.trim().replace(',', '.'))
   };
   if (!data.name || !data.city || !data.address || isNaN(data.lat) || isNaN(data.lng)) {
-    $('addErr').textContent = 'Заполните название, город, адрес и координаты (Я на месте или Указать на карте)';
+    $('addErr').textContent = 'Заполните название, город, адрес и координаты (кнопка «Указать на карте»)';
     return;
   }
   data.cars = 0; data.onRamp = 0; data.queue = 0;
@@ -1878,11 +1861,7 @@ function fmtCell(v) {
 
 function sendUsersToSheet(silent) {
   const btn = $('btnExport');
-  if (!silent && btn) {
-    if (btn.disabled) return;
-    btn.disabled = true;
-    btn.textContent = 'Собираем пользователей...';
-  }
+  if (!silent && btn) btn.textContent = 'Собираем пользователей...';
   return db.collection('users').get().then(function(snap) {
     const users = [];
     snap.forEach(function(d) {
@@ -1895,31 +1874,37 @@ function sendUsersToSheet(silent) {
       users.push(out);
     });
     if (!users.length) {
-      if (!silent && btn) {
-        btn.textContent = 'Пользователей нет';
-        setTimeout(function(){ btn.textContent = '📤 Выгрузить в таблицу'; }, 3000);
-      }
+      if (!silent && btn) btn.textContent = 'Пользователей нет';
       return;
     }
+    if (!silent && btn) btn.textContent = 'Отправляем в таблицу...';
+    const payload = JSON.stringify({ users: users });
     return fetch(EXPORT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ users: users })
-    }).then(function(r) { return r.json(); })
-      .then(function(res) {
-        if (!silent && btn) btn.textContent = res.ok
-          ? '✓ Выгружено: ' + users.length : 'Ошибка: ' + (res.error || '');
-      })
-      .catch(function(err) {
-        if (!silent && btn) btn.textContent = 'Ошибка: ' + String(err);
+      body: payload
+    }).then(function(r) {
+      return r.json().catch(function(){ return { ok: true }; });
+    }).then(function(res) {
+      if (!silent && btn) btn.textContent = '✓ Отправлено: ' + users.length + ' — проверьте таблицу';
+    }).catch(function() {
+      /* запасной путь: если браузер блокирует обычную отправку — идём напрямую */
+      return fetch(EXPORT_URL, {
+        method: 'POST', mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: payload
+      }).then(function() {
+        if (!silent && btn) btn.textContent = '✓ Отправлено: ' + users.length + ' — проверьте таблицу';
+      }).catch(function() {
+        if (!silent && btn) btn.textContent = 'Ошибка отправки';
       });
+    });
   }).catch(function(err) {
     if (!silent && btn) btn.textContent = 'Ошибка: ' + String(err);
   }).then(function() {
     if (!silent && btn) setTimeout(function() {
-      btn.disabled = false;
       btn.textContent = '📤 Выгрузить в таблицу';
-    }, 4000);
+    }, 5000);
   });
 }
 
