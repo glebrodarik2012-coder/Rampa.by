@@ -19,6 +19,7 @@
   .topbar { background: #fff; padding: 10px 16px; border-bottom: 1px solid #e0e0e0;
             display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .topbar input, .topbar select { padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+  #name { border-color: #b8d4e8; background: #f2f8fc; }
   .topbar label { font-size: 13px; color: #555; }
   .topbar .saved { font-size: 11px; color: #27ae60; }
   .toolbar { padding: 10px 16px 0; max-width: 720px; }
@@ -41,7 +42,6 @@
   .rstar.on { color: #f1c40f; }
   .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; color: #fff; font-size: 12px; margin-right: 6px; }
   .badge-drv { background: #2980b9; }
-  .badge-rcv { background: #27ae60; }
   .badge-mini { padding: 1px 7px; font-size: 10px; margin-left: 4px; }
   .btn { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; margin-right: 8px; margin-top: 4px; }
   .btn[disabled] { opacity: .6; cursor: default; }
@@ -168,10 +168,9 @@
   <button class="btn-radio" onclick="openRadio()">📻 Рация</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d" onclick="openAdmin()">🛡</button>
-  <button class="btn-idea" id="btnLogout" style="display:none;background:#7f8c8d" title="Выйти и пройти регистрацию заново" onclick="logoutUser()">⟲</button>
 </header>
 <div class="topbar">
-  <span><input id="name" placeholder="Ваше имя" size="10" readonly></span>
+  <span><input id="name" placeholder="Ваше имя" size="10" title="Нажмите, чтобы изменить имя"></span>
   <span class="saved" id="savedHint"></span>
   <span><label>Страна:</label>
     <select id="countrySel" onchange="onCountryFilter()"><option value="">Все страны</option></select>
@@ -592,35 +591,85 @@ function doRegister() {
   }).catch(function(err){ $('regErr').textContent = 'Ошибка: ' + err; });
 }
 
-/* ---------- Имя в шапке, выход ---------- */
+/* ---------- Имя в шапке: редактируется на месте ---------- */
 var USER_PHONE = '';
 function loadUser() {
   const nm = localStorage.getItem('mq_name');
   if (nm) $('name').value = nm;
   USER_PHONE = localStorage.getItem('mq_phone') || '';
 }
-function logoutUser() {
-  if (!confirm('Выйти? Регистрацию можно будет пройти заново с этим же или другим именем.')) return;
-  localStorage.removeItem('mq_name');
-  localStorage.removeItem('mq_phone');
-  USER_PHONE = '';
-  $('name').value = '';
-  updateAuthUi();
-  showReg();
-}
 function updateAuthUi() {
-  const logged = !!localStorage.getItem('mq_name');
-  $('name').readOnly = logged;
-  $('btnLogout').style.display = logged ? 'inline-block' : 'none';
   updateSavedHint();
   updateAdminBtn();
 }
 function updateSavedHint() {
-  $('savedHint').textContent = localStorage.getItem('mq_name')
-    ? '✓ вы ' + localStorage.getItem('mq_name') + ', профиль сохранён'
-    : 'введите имя — оно запомнится';
+  const cur = $('name').value.trim();
+  const saved = localStorage.getItem('mq_name') || '';
+  if (cur && cur === saved) {
+    $('savedHint').textContent = '✓ вы ' + saved + ', профиль сохранён';
+  } else if (!saved) {
+    $('savedHint').textContent = 'введите имя — оно запомнится';
+  }
 }
-$('name').addEventListener('input', updateSavedHint);
+/* правка имени: нажал — изменил — Enter или клик в сторону */
+$('name').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') { e.preventDefault(); $('name').blur(); }
+});
+$('name').addEventListener('blur', saveNameEdit);
+function saveNameEdit() {
+  const newName = $('name').value.trim();
+  const oldName = localStorage.getItem('mq_name') || '';
+  if (!newName || newName === oldName) { $('name').value = oldName; return; }
+  if (newName.length < 2) {
+    $('name').value = oldName;
+    $('savedHint').textContent = 'Имя: минимум 2 буквы';
+    return;
+  }
+  const phone = localStorage.getItem('mq_phone') || USER_PHONE;
+  if (!phone) { $('name').value = oldName; showReg(); return; }
+  $('savedHint').textContent = 'Проверяем имя...';
+  db.collection('users').where('name','==',newName).limit(5).get().then(function(q) {
+    let taken = false;
+    q.forEach(function(d){ if (d.id !== phone) taken = true; });
+    if (taken) {
+      $('name').value = oldName;
+      $('savedHint').textContent = 'Имя «' + newName + '» уже занято другим номером';
+      updateAdminBtn();
+      return;
+    }
+    localStorage.setItem('mq_name', newName);
+    $('name').value = newName;
+    db.collection('users').doc(phone).set({ name: newName }, { merge: true })
+      .then(function() {
+        $('savedHint').textContent = '✓ имя изменено на «' + newName + '»';
+        updateAdminBtn();
+        /* переносим свои открытые прибытия на новое имя */
+        db.collection('events').where('user','==',oldName).limit(50).get()
+          .then(function(snap) {
+            const batch = db.batch();
+            snap.forEach(function(d){ batch.update(d.ref, { user: newName }); });
+            return batch.commit();
+          }).catch(function(){});
+        db.collection('events').where('user','==',newName).limit(50).get()
+          .then(function(snap) {
+            MINE = [];
+            snap.forEach(function(d) {
+              const e = d.data();
+              if (!e.outAt) { e.id = d.id; MINE.push(e); }
+            });
+            renderPoints();
+          }).catch(function(){});
+      })
+      .catch(function(err){
+        $('name').value = oldName;
+        localStorage.setItem('mq_name', oldName);
+        $('savedHint').textContent = 'Ошибка: ' + err;
+      });
+  }).catch(function(err){
+    $('name').value = oldName;
+    $('savedHint').textContent = 'Ошибка: ' + err;
+  });
+}
 
 function getUser() {
   return { name: localStorage.getItem('mq_name') || $('name').value.trim(),
@@ -811,7 +860,7 @@ function renderPoints() {
       (people ? '<div class="people">На точке: '+people+'</div>' : '')+
       (p.phone ? '<a class="btn btn-call" href="tel:'+esc(p.phone)+'">📞 Позвонить в магазин</a>' : '')+
       (myEvent
-        ? '<button class="btn btn-out" onclick="doCheckOut(\''+myEvent+'\')">Убыл</button>'
+        ? '<button class="btn btn-out" onclick="doCheckOut(\''+p.id+'\')">Убыл</button>'
         : '<button class="btn btn-in" onclick="doCheckIn(\''+p.id+'\')">Прибыл</button>')+
       '<button class="btn btn-chat" onclick="openChatById(\''+p.id+'\')">Чат</button>'+
     '</div>';
@@ -876,13 +925,17 @@ function submitCars() {
 }
 
 var RATE_OUT = null;
-function doCheckOut(eventId) {
+/* «Убыл» по точке: закрывает ВСЕ открытые прибытия на ней разом */
+function doCheckOut(pointId) {
   const u = getUser();
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
-  const mine = MINE.filter(function(e){ return e.id === eventId; });
-  if (!mine.length) { alert('Прибытие не найдено'); return; }
-  RATE_OUT = { eventId: eventId, pointId: mine[0].pointId, cars: mine[0].cars||1, stars: 0 };
-  const p = DATA.find(function(x){ return x.id === mine[0].pointId; });
+  const mine = MINE.filter(function(e){ return e.pointId === pointId; });
+  if (!mine.length) { alert('Открытых прибытий на этой точке не найдено'); return; }
+  let totalCars = 0;
+  mine.forEach(function(e){ totalCars += (e.cars||1); });
+  RATE_OUT = { pointId: pointId, cars: totalCars, stars: 0,
+               ids: mine.map(function(e){ return e.id; }) };
+  const p = DATA.find(function(x){ return x.id === pointId; });
   $('ratePointName').textContent = p ? p.name : '';
   $('rateLabel').textContent = '';
   $('rateModal').style.display = 'flex';
@@ -908,34 +961,48 @@ function skipRate() {
   $('rateModal').style.display = 'none';
   finishCheckOut(u, 0);
 }
-/* ГЛАВНАЯ ПРАВКА: сначала читаем оба документа, потом пишем —
-   Firestore требует, чтобы все чтения в транзакции шли до всех записей */
+/* Исправлено: все чтения внутри транзакции идут ДО всех записей */
 function finishCheckOut(u, stars) {
   const out = RATE_OUT;
   RATE_OUT = null;
   if (stars >= 1) doRate(out.pointId, stars);
-  const evRef = db.collection('events').doc(out.eventId);
   const ptRef = db.collection('points').doc(out.pointId);
   db.runTransaction(function(t) {
-    return Promise.all([t.get(evRef), t.get(ptRef)]).then(function(rs) {
-      const ev = rs[0].data() || {};
-      const min = (nowMs() - (ev.inAt||nowMs())) / 60000 / Math.max(1, out.cars);
-      if (!ev.outAt) {
-        t.update(evRef, { outAt: nowMs(), min: min, user2: u.name });
-      }
-      const ps = rs[1];
-      if (!ps.exists) return;
-      const p = ps.data();
-      const onRamp = Math.max(0, (p.onRamp||0) - out.cars);
-      const cars = Math.max(0, (p.cars||0) - out.cars);
+    const evRefs = out.ids.map(function(id){ return db.collection('events').doc(id); });
+    return Promise.all(evRefs.map(function(r){ return t.get(r); }))
+      .then(function(evSnaps) {
+        return t.get(ptRef).then(function(ps) { return { evSnaps: evSnaps, ps: ps }; });
+      });
+  }).then(function(res) {
+    return db.runTransaction(function(t) {
+      const p = res.ps.data() || {};
+      const now = nowMs();
+      let totalCars = 0, sumMin = 0, closed = 0;
+      res.evSnaps.forEach(function(es) {
+        const ev = es.data() || {};
+        if (ev.outAt) return;
+        const min = (now - (ev.inAt||now)) / 60000 / Math.max(1, ev.cars||1);
+        t.update(es.ref, { outAt: now, min: min, user2: u.name });
+        totalCars += (ev.cars||1);
+        sumMin += min * Math.max(1, ev.cars||1);
+        closed++;
+      });
+      if (!closed) return;
+      const onRamp = Math.max(0, (p.onRamp||0) - totalCars);
+      const cars = Math.max(0, (p.cars||0) - totalCars);
       const st = calcStatus(onRamp, p.ramps||1);
       const people = (p.people||[]).filter(function(x){ return x.user !== u.name; });
       const cnt = (p.cntCars||0) + 1;
-      const avgMin = Math.round((((p.avgMin||0)*(p.cntCars||0)) + min) / cnt);
+      const avgMin = Math.round((((p.avgMin||0)*(p.cntCars||0)) +
+        (sumMin / Math.max(1, totalCars))) / cnt);
       t.update(ptRef, { cars: cars, onRamp: onRamp, queue: st.queue,
         freeRamps: st.freeRamps, status: st.status, people: people,
         cntCars: cnt, avgMin: avgMin });
     });
+  }).then(function() {
+    /* локальный список сразу чистим */
+    MINE = MINE.filter(function(e){ return out.ids.indexOf(e.id) < 0; });
+    renderPoints();
   }).catch(function(err){ alert('Ошибка: '+err); });
 }
 
@@ -1469,8 +1536,7 @@ function startRadioRecording() {
     $('pttHint').textContent = 'Микрофон недоступен. Разрешите доступ (значок замка в адресной строке)';
   });
 }
-/* ГЛАВНАЯ ПРАВКА: кнопка работает как переключатель —
-   первое нажатие начинает запись, второе останавливает и отправляет */
+/* кнопка — переключатель: первое нажатие пишет, второе останавливает и отправляет */
 $('pttBtn').addEventListener('click', function() {
   if (mediaRec && mediaRec.state === 'recording') {
     $('pttHint').textContent = 'Отправляем запись в эфир...';
