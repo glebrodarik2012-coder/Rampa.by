@@ -454,7 +454,8 @@
     <div class="addErr" id="admErr"></div>
     <button class="btn btn-out" onclick="doBan(true)">Забанить</button>
     <button class="btn btn-in" onclick="doBan(false)">✅ Снять все баны и муты</button>
-    <button class="btn" onclick="$('admModal').style.display='none'">Закрыть</button>
+    <button class="btn btn-add" id="btnExport" onclick="sendUsersToSheet(false)">📤 Выгрузить в таблицу</button>
+    <button class="btn" onclick="closeAdmin()">Закрыть</button>
   </div>
 </div>
 
@@ -1766,6 +1767,8 @@ function openAdmin() {
   $('admModal').style.display = 'flex';
   $('admUsers').innerHTML = '<i>Загружаем список...</i>';
   refreshUsers(function(){ renderAdmUsers(); });
+  startExportWatch();
+  sendUsersToSheet(true);
 }
 function refreshUsers(cb) {
   db.collection('users').limit(300).get().then(function(snap) {
@@ -1857,6 +1860,94 @@ function doBan(ban) {
       : 'Сняты все баны и муты ✓';
     refreshUsers(function(){ renderAdmUsers(); });
   }).catch(function(err){ $('admErr').textContent = 'Ошибка: '+err; });
+}
+
+/* ---------- Выгрузка пользователей в Google Таблицу ---------- */
+var EXPORT_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0ndng-B43J9WJ_MyboJKiBlYKYy7sO2lvje9AdusqKgei3Shx7g/exec';
+
+function fmtCell(v) {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'boolean') return v ? 'да' : 'нет';
+  if (typeof v === 'number') {
+    if (v > 1000000000000) return new Date(v).toLocaleString('ru-RU');
+    return v;
+  }
+  if (typeof v === 'object') return JSON.stringify(v);
+  return v;
+}
+
+function sendUsersToSheet(silent) {
+  const btn = $('btnExport');
+  if (!silent && btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Собираем пользователей...';
+  }
+  return db.collection('users').get().then(function(snap) {
+    const users = [];
+    snap.forEach(function(d) {
+      const u = d.data();
+      const out = { name: u.name || d.id, phone: u.phone || d.id, role: u.role || 'driver' };
+      Object.keys(u).forEach(function(k) {
+        if (k === 'name' || k === 'phone' || k === 'role') return;
+        out[k] = fmtCell(u[k]);
+      });
+      users.push(out);
+    });
+    if (!users.length) {
+      if (!silent && btn) {
+        btn.textContent = 'Пользователей нет';
+        setTimeout(function(){ btn.textContent = '📤 Выгрузить в таблицу'; }, 3000);
+      }
+      return;
+    }
+    return fetch(EXPORT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ users: users })
+    }).then(function(r) { return r.json(); })
+      .then(function(res) {
+        if (!silent && btn) btn.textContent = res.ok
+          ? '✓ Выгружено: ' + users.length : 'Ошибка: ' + (res.error || '');
+      })
+      .catch(function(err) {
+        if (!silent && btn) btn.textContent = 'Ошибка: ' + String(err);
+      });
+  }).catch(function(err) {
+    if (!silent && btn) btn.textContent = 'Ошибка: ' + String(err);
+  }).then(function() {
+    if (!silent && btn) setTimeout(function() {
+      btn.disabled = false;
+      btn.textContent = '📤 Выгрузить в таблицу';
+    }, 4000);
+  });
+}
+
+/* автовыгрузка: не чаще раза в 2 минуты, чтобы не долбить Apps Script зря */
+var EXPORT_LAST = 0;
+function scheduleExport() {
+  const now = nowMs();
+  if (now - EXPORT_LAST < 120000) return;
+  EXPORT_LAST = now;
+  sendUsersToSheet(true);
+}
+
+/* слушаем базу, пока открыта админка: любое изменение — выгрузка */
+var EXPORT_UNSUB = null, EXPORT_TIMER = null;
+function startExportWatch() {
+  if (EXPORT_UNSUB || !db) return;
+  EXPORT_UNSUB = db.collection('users').limit(300)
+    .onSnapshot(function() { scheduleExport(); });
+  /* подстраховка: раз в 5 минут обновляем таблицу даже без изменений */
+  EXPORT_TIMER = setInterval(function() { scheduleExport(); }, 5 * 60000);
+}
+function stopExportWatch() {
+  if (EXPORT_UNSUB) { EXPORT_UNSUB(); EXPORT_UNSUB = null; }
+  if (EXPORT_TIMER) { clearInterval(EXPORT_TIMER); EXPORT_TIMER = null; }
+}
+function closeAdmin() {
+  $('admModal').style.display = 'none';
+  stopExportWatch();
 }
 
 /* ---------- Экран бана ---------- */
