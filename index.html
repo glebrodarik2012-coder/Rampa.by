@@ -546,11 +546,11 @@ function driveThumb(url) {
 }
 function driveAudio(url) {
   const id = driveId(url);
-  return id ? 'https://drive.google.com/uc?export=download&id='+id : url;
+  return id ? 'https://docs.google.com/uc?export=download&confirm=t&id='+id : url;
 }
 function driveVideo(url) {
   const id = driveId(url);
-  return id ? 'https://drive.google.com/uc?export=download&id='+id : url;
+  return id ? 'https://docs.google.com/uc?export=download&confirm=t&id='+id : url;
 }
 
 /* ---------- Регистрация: имя + телефон ---------- */
@@ -987,7 +987,7 @@ function finishCheckOut(u, stars) {
         sumMin += min * Math.max(1, ev.cars||1);
         closed++;
       });
-      if (!closed) return;
+      if (!closed) return Promise.resolve();
       const onRamp = Math.max(0, (p.onRamp||0) - totalCars);
       const cars = Math.max(0, (p.cars||0) - totalCars);
       const st = calcStatus(onRamp, p.ramps||1);
@@ -1416,7 +1416,7 @@ function playRadioUrl(url, onEnd, openOnFail) {
   const id = driveId(url);
   if (!id) { if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
-  radioAudio.src = 'https://drive.google.com/uc?export=download&id=' + id;
+  radioAudio.src = 'https://docs.google.com/uc?export=download&confirm=t&id=' + id;
   const cleanup = function() {
     radioAudio.removeAttribute('src');
     radioPlaying = false;
