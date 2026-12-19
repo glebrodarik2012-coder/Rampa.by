@@ -908,6 +908,8 @@ function skipRate() {
   $('rateModal').style.display = 'none';
   finishCheckOut(u, 0);
 }
+/* ГЛАВНАЯ ПРАВКА: сначала читаем оба документа, потом пишем —
+   Firestore требует, чтобы все чтения в транзакции шли до всех записей */
 function finishCheckOut(u, stars) {
   const out = RATE_OUT;
   RATE_OUT = null;
@@ -915,24 +917,24 @@ function finishCheckOut(u, stars) {
   const evRef = db.collection('events').doc(out.eventId);
   const ptRef = db.collection('points').doc(out.pointId);
   db.runTransaction(function(t) {
-    return t.get(evRef).then(function(es) {
-      const ev = es.data() || {};
+    return Promise.all([t.get(evRef), t.get(ptRef)]).then(function(rs) {
+      const ev = rs[0].data() || {};
       const min = (nowMs() - (ev.inAt||nowMs())) / 60000 / Math.max(1, out.cars);
       if (!ev.outAt) {
         t.update(evRef, { outAt: nowMs(), min: min, user2: u.name });
       }
-      return t.get(ptRef).then(function(ps) {
-        const p = ps.data();
-        const onRamp = Math.max(0, (p.onRamp||0) - out.cars);
-        const cars = Math.max(0, (p.cars||0) - out.cars);
-        const st = calcStatus(onRamp, p.ramps||1);
-        const people = (p.people||[]).filter(function(x){ return x.user !== u.name; });
-        const cnt = (p.cntCars||0) + 1;
-        const avgMin = Math.round((((p.avgMin||0)*(p.cntCars||0)) + min) / cnt);
-        t.update(ptRef, { cars: cars, onRamp: onRamp, queue: st.queue,
-          freeRamps: st.freeRamps, status: st.status, people: people,
-          cntCars: cnt, avgMin: avgMin });
-      });
+      const ps = rs[1];
+      if (!ps.exists) return;
+      const p = ps.data();
+      const onRamp = Math.max(0, (p.onRamp||0) - out.cars);
+      const cars = Math.max(0, (p.cars||0) - out.cars);
+      const st = calcStatus(onRamp, p.ramps||1);
+      const people = (p.people||[]).filter(function(x){ return x.user !== u.name; });
+      const cnt = (p.cntCars||0) + 1;
+      const avgMin = Math.round((((p.avgMin||0)*(p.cntCars||0)) + min) / cnt);
+      t.update(ptRef, { cars: cars, onRamp: onRamp, queue: st.queue,
+        freeRamps: st.freeRamps, status: st.status, people: people,
+        cntCars: cnt, avgMin: avgMin });
     });
   }).catch(function(err){ alert('Ошибка: '+err); });
 }
