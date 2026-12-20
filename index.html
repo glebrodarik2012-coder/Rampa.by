@@ -915,6 +915,7 @@ function submitCars() {
       people.push({ user: u.name, role: u.role });
       t.update(ref, { cars: (p.cars||0)+CARS_VAL, onRamp: onRamp,
         queue: st.queue, freeRamps: st.freeRamps, status: st.status, people: people });
+      return Promise.resolve();
     });
   }).then(function() {
     db.collection('events').add({
@@ -998,6 +999,7 @@ function finishCheckOut(u, stars) {
       t.update(ptRef, { cars: cars, onRamp: onRamp, queue: st.queue,
         freeRamps: st.freeRamps, status: st.status, people: people,
         cntCars: cnt, avgMin: avgMin });
+      return Promise.resolve();
     });
   }).then(function() {
     /* локальный список сразу чистим */
