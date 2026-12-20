@@ -1942,15 +1942,23 @@ function sendEventsToSheet(silent) {
 }
 
 /* кнопка: отправляет и пользователей, и события */
+/* кнопка: отправляет пользователей, события и остальные листы */
 function exportAll(silent) {
   const btn = document.getElementById('btnExport');
   if (btn && !silent) btn.textContent = 'Отправляем в таблицу...';
-  const collections = ['users', 'events', 'radio', 'bans', 'dm', 'ratings', 'points', 'chat'];
-  const jobs = collections.map(function(name) {
-    return db.collection(name).limit(300).get().then(function(snap) {
+  const jobs = [];
+  /* обработанные пользователи и события */
+  jobs.push(sendUsersToSheet(true));
+  jobs.push(sendEventsToSheet(true));
+  /* сырые листы: только реально существующие коллекции */
+  ['points', 'dm', 'msgs'].forEach(function(name) {
+    jobs.push(db.collection(name).limit(300).get().then(function(snap) {
       const rows = [];
       snap.forEach(function(d) {
-        rows.push(Object.assign({ id: d.id }, d.data()));
+        const data = d.data();
+        const r = { id: d.id };
+        Object.keys(data).forEach(function(k){ r[k] = fmtCell(data[k]); });
+        rows.push(r);
       });
       if (!rows.length) return null;
       return fetch(EXPORT_URL, {
@@ -1958,7 +1966,7 @@ function exportAll(silent) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(obj2(rows, name))
       }).catch(function(){});
-    }).catch(function(){ return null; });
+    }).catch(function(){ return null; }));
   });
   return Promise.all(jobs).then(function() {
     if (btn && !silent) {
@@ -1966,12 +1974,6 @@ function exportAll(silent) {
       setTimeout(function(){ btn.textContent = 'Выгрузить в таблицу'; }, 5000);
     }
   });
-}
-
-function obj2(rows, name) {
-  const out = {};
-  out[name] = rows;
-  return out;
 }
 
 function obj2(rows, name) {
