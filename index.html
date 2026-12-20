@@ -1426,7 +1426,7 @@ function playNextRadio() {
 }
 
 /* Исправлено: прямая раздача файла вместо старой ссылки-заглушки */
-function playRadioUrl(url, onEnd, openOnFail) {
+function playRadioUrl(url, onEnd) {
   stopCurrentRadio();
   unlockRadio();
   const id = driveId(url);
@@ -1440,11 +1440,11 @@ function playRadioUrl(url, onEnd, openOnFail) {
   };
   radioAudio.onended = cleanup;
   radioAudio.onerror = function() {
-    if (openOnFail) window.open('https://drive.google.com/file/d/'+id+'/view','_blank');
+    $('pttHint').textContent = '❗ Не удалось проиграть запись — попробуйте ещё раз';
     cleanup();
   };
   radioAudio.play().catch(function() {
-    if (openOnFail) window.open('https://drive.google.com/file/d/'+id+'/view','_blank');
+    $('pttHint').textContent = '❗ Браузер заблокировал звук — нажмите ▶ ещё раз';
     cleanup();
   });
 }
