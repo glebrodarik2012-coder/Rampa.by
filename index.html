@@ -1443,12 +1443,17 @@ function playRadioUrl(url, onEnd) {
     $('pttHint').textContent = '❗ Не удалось проиграть запись — попробуйте ещё раз';
     cleanup();
   };
-  radioAudio.play().catch(function() {
-    $('pttHint').textContent = '❗ Браузер заблокировал звук — нажмите ▶ ещё раз';
+  radioAudio.play().catch(function(err) {
+    const name = err && err.name ? err.name : String(err);
+    if (name === 'NotAllowedError') {
+      $('pttHint').textContent = '❗ Нажмите ▶ ещё раз — звук пойдёт';
+    } else if (name === 'NotSupportedError') {
+      $('pttHint').textContent = '❗ Файл в формате, который не читает браузер';
+    } else {
+      $('pttHint').textContent = '❗ Не удалось загрузить запись (' + name + ')';
+    }
     cleanup();
-  });
-}
-
+});
 /* открыт рацию — на связи */
 function markMeOnline() {
   const u = getUser();
