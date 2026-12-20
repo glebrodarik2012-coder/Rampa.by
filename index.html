@@ -1885,31 +1885,39 @@ function fmtCell(v) {
   if (typeof v === 'object') return JSON.stringify(v);
   return v;
 }
-
 function sendUsersToSheet(silent) {
-  return db.collection('users').limit(300).get().then(function(snap) {
+  return db.collection('users').limit(300).get().then(function(snap){
     const users = [];
-    snap.forEach(function(d) {
+    snap.forEach(function(d){
       const u = d.data();
       const out = { name: u.name || d.id, phone: u.phone || d.id, role: u.role || 'driver' };
-      Object.keys(u).forEach(function(k) {
+      Object.keys(u).forEach(function(k){
         if (k === 'name' || k === 'phone' || k === 'role') return;
         out[k] = fmtCell(u[k]);
       });
       users.push(out);
     });
-    if (!users.length) return;
-    return fetch(EXPORT_URL, {
-      method: 'POST',
-      body: JSON.stringify({ users: users })
-    }).then(function(r) { return r.json().catch(function(){ return { ok: true }; }); })
-      .catch(function() {
-        return fetch(EXPORT_URL, {
-          method: 'POST', mode: 'no-cors',
-          body: JSON.stringify({ users: users })
-        }).catch(function(){});
-      });
-  }).catch(function(){});
+    const fr = document.createElement('iframe');
+    fr.name = 'exportFrame';
+    fr.style.display = 'none';
+    document.body.appendChild(fr);
+    const f = document.createElement('form');
+    f.method = 'GET';
+    f.action = EXPORT_URL;
+    f.target = 'exportFrame';
+    const i = document.createElement('input');
+    i.type = 'hidden';
+    i.name = 'payload';
+    i.value = JSON.stringify({ Users: users });
+    f.appendChild(i);
+    document.body.appendChild(f);
+    f.submit();
+    setTimeout(function(){ fr.remove(); f.remove(); }, 30000);
+    return users.length;
+  }).catch(function(err){
+    if (!silent) console.log('Ошибка выгрузки: ' + err);
+    return 0;
+  });
 }
 
 /* события прибытий/убытий — лист Events */
