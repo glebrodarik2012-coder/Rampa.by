@@ -1897,14 +1897,10 @@ function sendUsersToSheet(silent) {
       });
       users.push(out);
     });
-    const fr = document.createElement('iframe');
-    fr.name = 'exportFrame';
-    fr.style.display = 'none';
-    document.body.appendChild(fr);
     const f = document.createElement('form');
     f.method = 'GET';
     f.action = EXPORT_URL;
-    f.target = 'exportFrame';
+    f.target = '_blank';
     const i = document.createElement('input');
     i.type = 'hidden';
     i.name = 'payload';
@@ -1912,7 +1908,7 @@ function sendUsersToSheet(silent) {
     f.appendChild(i);
     document.body.appendChild(f);
     f.submit();
-    setTimeout(function(){ fr.remove(); f.remove(); }, 30000);
+    setTimeout(function(){ f.remove(); }, 5000);
     return users.length;
   }).catch(function(err){
     if (!silent) console.log('Ошибка выгрузки: ' + err);
