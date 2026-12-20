@@ -771,6 +771,8 @@ function loadMap() {
     L.control.attribution({ prefix: false })
       .addAttribution('© OpenStreetMap').addTo(map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '' }).addTo(map);
+   window.addEventListener('resize', function(){ map.invalidateSize(true); });
+setTimeout(function(){ map.invalidateSize(true); }, 300);
     markersLayer = L.layerGroup().addTo(map);
     map.on('click', function(e) {
       if (!PICK_MODE) return;
