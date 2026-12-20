@@ -545,7 +545,7 @@ function driveThumb(url) {
   const id = driveId(url);
   return id ? 'https://drive.google.com/thumbnail?id='+id+'&sz=w1000' : url;
 }
-/* Исправлено: прямая раздача файла с серверов Google — играет в браузере без заглушки Drive */
+/* прямая раздача файла с серверов Google — играет в браузере без заглушки Drive */
 function driveAudio(url) {
   const id = driveId(url);
   return id ? 'https://drive.usercontent.google.com/download?id='+id : url;
@@ -772,8 +772,8 @@ function loadMap() {
     L.control.attribution({ prefix: false })
       .addAttribution('© OpenStreetMap').addTo(map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '' }).addTo(map);
-   window.addEventListener('resize', function(){ map.invalidateSize(true); });
-setTimeout(function(){ map.invalidateSize(true); }, 300);
+    window.addEventListener('resize', function(){ map.invalidateSize(true); });
+    setTimeout(function(){ map.invalidateSize(true); }, 300);
     markersLayer = L.layerGroup().addTo(map);
     map.on('click', function(e) {
       if (!PICK_MODE) return;
@@ -905,7 +905,7 @@ function calcStatus(onRamp, ramps) {
            status: queue > 0 ? 'full' : (freeRamps > 0 ? 'free' : 'busy') };
 }
 
-/* Исправлено: кнопка меняется сразу, без ожидания таймера */
+/* кнопка меняется сразу, без ожидания таймера */
 function submitCars() {
   const u = getUser();
   $('carsModal').style.display = 'none';
@@ -978,7 +978,7 @@ function skipRate() {
   $('rateModal').style.display = 'none';
   finishCheckOut(u, 0);
 }
-/* Исправлено: все чтения внутри транзакции идут ДО всех записей */
+/* все чтения внутри транзакции идут ДО всех записей */
 function finishCheckOut(u, stars) {
   const out = RATE_OUT;
   RATE_OUT = null;
@@ -1428,15 +1428,15 @@ function playNextRadio() {
   }, false);
 }
 
-/* Исправлено: прямая раздача файла вместо старой ссылки-заглушки */
+/* прямая раздача файла вместо старой ссылки-заглушки */
 function playRadioUrl(url, onEnd) {
   stopCurrentRadio();
   unlockRadio();
   const id = driveId(url);
   if (!id) { if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
- try { radioAudio.pause(); radioAudio.removeAttribute('src'); radioAudio.load(); } catch(e){}
- radioAudio.src = 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t';
+  try { radioAudio.pause(); radioAudio.removeAttribute('src'); radioAudio.load(); } catch(e){}
+  radioAudio.src = 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t';
   const cleanup = function() {
     radioAudio.removeAttribute('src');
     radioPlaying = false;
@@ -1457,10 +1457,10 @@ function playRadioUrl(url, onEnd) {
       $('pttHint').textContent = '❗ Не удалось загрузить запись (' + name + ')';
     }
     cleanup();
-});
-} 
+  });
+}
 
-/* открыт рацию — на связи */
+/* открыл рацию — на связи */
 function markMeOnline() {
   const u = getUser();
   if (!u.name || !db) return;
@@ -1885,32 +1885,47 @@ function fmtCell(v) {
   if (typeof v === 'object') return JSON.stringify(v);
   return v;
 }
-function sendUsersToSheet(silent) {
-  return db.collection('users').limit(300).get().then(function(snap){
-    const users = [];
-    snap.forEach(function(d){
+
+/* кнопка: выгружает все листы таблицы */
+function exportAll(silent) {
+  const btn = document.getElementById('btnExport');
+  if (btn && !silent) btn.textContent = 'Отправляем в таблицу...';
+  const jobs = [];
+
+  /* Users + Bans — из коллекции users */
+  jobs.push(db.collection('users').limit(300).get().then(function(snap) {
+    const users = [], bans = [];
+    snap.forEach(function(d) {
       const u = d.data();
-      const out = { name: u.name || d.id, phone: u.phone || d.id, role: u.role || 'driver' };
-      Object.keys(u).forEach(function(k){
-        if (k === 'name' || k === 'phone' || k === 'role') return;
-        out[k] = fmtCell(u[k]);
+      users.push({
+        name: u.name || d.id,
+        phone: u.phone || d.id,
+        role: u.role || 'driver',
+        ts: fmtCell(u.ts)
       });
-      users.push(out);
+      if (activeBan(u.banned, u.banUntil) ||
+          activeBan(u.chatBanned, u.chatBanUntil) ||
+          activeBan(u.radioBanned, u.radioBanUntil)) {
+        bans.push({
+          name: u.name || '',
+          phone: u.phone || '',
+          full: activeBan(u.banned, u.banUntil)
+                ? (u.banUntil ? 'до ' + fmtDT(u.banUntil) : 'навсегда') : '',
+          reason: u.banReason || '',
+          chat: activeBan(u.chatBanned, u.chatBanUntil)
+                ? (u.chatBanUntil ? 'до ' + fmtDT(u.chatBanUntil) : 'навсегда') : '',
+          chatReason: u.chatBanReason || '',
+          radio: activeBan(u.radioBanned, u.radioBanUntil)
+                ? (u.radioBanUntil ? 'до ' + fmtDT(u.radioBanUntil) : 'навсегда') : '',
+          radioReason: u.radioBanReason || ''
+        });
+      }
     });
-    return fetch(EXPORT_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ Users: users })
-    }).then(function(){ return users.length; });
-  }).catch(function(err){
-    if (!silent) console.log('Ошибка выгрузки: ' + err);
-    return 0;
-  });
-}
-/* события прибытий/убытий — лист Events */
-function sendEventsToSheet(silent) {
-  return db.collection('events').limit(300).get().then(function(snap) {
+    return Promise.all([postSheet('Users', users), postSheet('Bans', bans)]);
+  }).catch(function(){}));
+
+  /* Events */
+  jobs.push(db.collection('events').limit(300).get().then(function(snap) {
     const events = [];
     snap.forEach(function(d) {
       const e = d.data();
@@ -1925,49 +1940,60 @@ function sendEventsToSheet(silent) {
         minutes: (e.min !== undefined && e.min !== null) ? Math.round(e.min) : ''
       });
     });
-    if (!events.length) return;
-    return fetch(EXPORT_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ events: events })
-    }).then(function(r) { return r.json().catch(function(){ return { ok: true }; }); })
-      .catch(function() {
-        return fetch(EXPORT_URL, {
-          method: 'POST', mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ events: events })
-        }).catch(function(){});
-      });
-  }).catch(function(){});
-}
+    return postSheet('Events', events);
+  }).catch(function(){}));
 
-/* кнопка: отправляет и пользователей, и события */
-/* кнопка: отправляет пользователей, события и остальные листы */
-function exportAll(silent) {
-  const btn = document.getElementById('btnExport');
-  if (btn && !silent) btn.textContent = 'Отправляем в таблицу...';
-  const jobs = [];
-  /* обработанные пользователи и события */
-  jobs.push(sendUsersToSheet(true));
-  jobs.push(sendEventsToSheet(true));
-  /* сырые листы: только реально существующие коллекции */
-  ['points', 'dm', 'msgs'].forEach(function(name) {
-    jobs.push(db.collection(name).limit(300).get().then(function(snap) {
-      const rows = [];
-      snap.forEach(function(d) {
-        const data = d.data();
-        const r = { id: d.id };
-        Object.keys(data).forEach(function(k){ r[k] = fmtCell(data[k]); });
-        rows.push(r);
-      });
-      if (!rows.length) return null;
-      return fetch(EXPORT_URL, {
-        method: 'POST', mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(obj2(rows, name))
-      }).catch(function(){});
-    }).catch(function(){ return null; }));
-  });
+  /* Points + Ratings — из коллекции points */
+  jobs.push(db.collection('points').limit(300).get().then(function(snap) {
+    const points = [], ratings = [];
+    snap.forEach(function(d) {
+      const p = d.data();
+      p.id = d.id;
+      const r = { id: p.id };
+      Object.keys(p).forEach(function(k){ r[k] = fmtCell(p[k]); });
+      points.push(r);
+      if ((p.votes || 0) > 0 || (p.avgStars || 0) > 0) {
+        ratings.push({
+          point: p.name || '',
+          city: p.city || '',
+          stars: p.avgStars ? Number(p.avgStars).toFixed(1) : '',
+          votes: p.votes || 0,
+          avgMin: p.avgMin || '',
+          address: [p.country, p.city].filter(Boolean).join(', ') +
+                   (p.address ? ', ' + p.address : '')
+        });
+      }
+    });
+    return Promise.all([postSheet('Points', points), postSheet('Ratings', ratings)]);
+  }).catch(function(){}));
+
+  /* Chat + Radio — из msgs: pointId='radio' на Radio, остальное на Chat */
+  jobs.push(db.collection('msgs').limit(300).get().then(function(snap) {
+    const chat = [], radio = [];
+    snap.forEach(function(d) {
+      const m = d.data();
+      const row = {
+        user: m.user || '',
+        text: m.text || '',
+        time: m.time ? fmtDT(m.time) : '',
+        file: m.fileName || ''
+      };
+      if (m.pointId === 'radio') radio.push(row); else chat.push(row);
+    });
+    return Promise.all([postSheet('Chat', chat), postSheet('Radio', radio)]);
+  }).catch(function(){}));
+
+  /* DM */
+  jobs.push(db.collection('dm').limit(300).get().then(function(snap) {
+    const dm = [];
+    snap.forEach(function(d) {
+      const m = d.data();
+      dm.push({ from: m.from || '', to: m.to || '', text: m.text || '',
+                time: m.time ? fmtDT(m.time) : '', file: m.fileName || '' });
+    });
+    return postSheet('DM', dm);
+  }).catch(function(){}));
+
   return Promise.all(jobs).then(function() {
     if (btn && !silent) {
       btn.textContent = 'OK: отправлено';
@@ -1976,11 +2002,22 @@ function exportAll(silent) {
   });
 }
 
+/* отправка одного листа */
+function postSheet(name, rows) {
+  if (!rows || !rows.length) return Promise.resolve();
+  return fetch(EXPORT_URL, {
+    method: 'POST', mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(obj2(rows, name))
+  }).catch(function(){});
+}
+
 function obj2(rows, name) {
   const out = {};
   out[name] = rows;
   return out;
 }
+
 /* автовыгрузка: не чаще раза в 2 минуты */
 var EXPORT_LAST = 0;
 function scheduleExport() {
