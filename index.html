@@ -544,13 +544,14 @@ function driveThumb(url) {
   const id = driveId(url);
   return id ? 'https://drive.google.com/thumbnail?id='+id+'&sz=w1000' : url;
 }
+/* Исправлено: прямая раздача файла с серверов Google — играет в браузере без заглушки Drive */
 function driveAudio(url) {
   const id = driveId(url);
-  return id ? 'https://docs.google.com/uc?export=download&confirm=t&id='+id : url;
+  return id ? 'https://drive.usercontent.google.com/download?id='+id : url;
 }
 function driveVideo(url) {
   const id = driveId(url);
-  return id ? 'https://docs.google.com/uc?export=download&confirm=t&id='+id : url;
+  return id ? 'https://drive.usercontent.google.com/download?id='+id : url;
 }
 
 /* ---------- Регистрация: имя + телефон ---------- */
@@ -923,7 +924,7 @@ function submitCars() {
       pointId: CARS_POINT, user: u.name, role: u.role,
       cars: CARS_VAL, inAt: nowMs(), outAt: null
     }).then(function() {
-      /* сразу обновляем свой список открытых прибытий — кнопка сменитcя мгновенно */
+      /* сразу обновляем свой список открытых прибытий — кнопка сменится мгновенно */
       db.collection('events').where('user','==',u.name).limit(50).get()
         .then(function(snap) {
           MINE = [];
@@ -1424,13 +1425,14 @@ function playNextRadio() {
   }, false);
 }
 
+/* Исправлено: прямая раздача файла вместо старой ссылки-заглушки */
 function playRadioUrl(url, onEnd, openOnFail) {
   stopCurrentRadio();
   unlockRadio();
   const id = driveId(url);
   if (!id) { if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
-  radioAudio.src = 'https://docs.google.com/uc?export=download&confirm=t&id=' + id;
+  radioAudio.src = 'https://drive.usercontent.google.com/download?id=' + id;
   const cleanup = function() {
     radioAudio.removeAttribute('src');
     radioPlaying = false;
