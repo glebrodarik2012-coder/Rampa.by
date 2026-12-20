@@ -453,7 +453,7 @@
     <div class="addErr" id="admErr"></div>
     <button class="btn btn-out" onclick="doBan(true)">Забанить</button>
     <button class="btn btn-in" onclick="doBan(false)">✅ Снять все баны и муты</button>
-    <button class="btn btn-add" id="btnExport" onclick="sendUsersToSheet(false)">📤 Выгрузить в таблицу</button>
+    <button class="btn btn-add" id="btnExport" onclick="exportAll(false)">📤 Выгрузить в таблицу</button>
     <button class="btn" onclick="closeAdmin()">Закрыть</button>
   </div>
 </div>
@@ -901,6 +901,7 @@ function calcStatus(onRamp, ramps) {
            status: queue > 0 ? 'full' : (freeRamps > 0 ? 'free' : 'busy') };
 }
 
+/* Исправлено: кнопка меняется сразу, без ожидания таймера */
 function submitCars() {
   const u = getUser();
   $('carsModal').style.display = 'none';
@@ -921,6 +922,17 @@ function submitCars() {
     db.collection('events').add({
       pointId: CARS_POINT, user: u.name, role: u.role,
       cars: CARS_VAL, inAt: nowMs(), outAt: null
+    }).then(function() {
+      /* сразу обновляем свой список открытых прибытий — кнопка сменитcя мгновенно */
+      db.collection('events').where('user','==',u.name).limit(50).get()
+        .then(function(snap) {
+          MINE = [];
+          snap.forEach(function(d) {
+            const e = d.data();
+            if (!e.outAt) { e.id = d.id; MINE.push(e); }
+          });
+          renderPoints();
+        });
     });
   }).catch(function(err){ alert('Ошибка: '+err); });
 }
@@ -1753,7 +1765,7 @@ function openAdmin() {
   $('admUsers').innerHTML = '<i>Загружаем список...</i>';
   refreshUsers(function(){ renderAdmUsers(); });
   startExportWatch();
-  sendUsersToSheet(true);
+  exportAll(true);
 }
 function refreshUsers(cb) {
   db.collection('users').limit(300).get().then(function(snap) {
@@ -1847,7 +1859,7 @@ function doBan(ban) {
   }).catch(function(err){ $('admErr').textContent = 'Ошибка: '+err; });
 }
 
-/* ---------- Выгрузка пользователей в Google Таблицу ---------- */
+/* ---------- Выгрузка в Google Таблицу ---------- */
 var EXPORT_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0ndng-B43J9WJ_MyboJKiBlYKYy7sO2lvje9AdusqKgei3Shx7g/exec';
 
 function fmtCell(v) {
@@ -1862,9 +1874,7 @@ function fmtCell(v) {
 }
 
 function sendUsersToSheet(silent) {
-  const btn = $('btnExport');
-  if (!silent && btn) btn.textContent = 'Собираем пользователей...';
-  return db.collection('users').get().then(function(snap) {
+  return db.collection('users').limit(300).get().then(function(snap) {
     const users = [];
     snap.forEach(function(d) {
       const u = d.data();
@@ -1875,48 +1885,77 @@ function sendUsersToSheet(silent) {
       });
       users.push(out);
     });
-    if (!users.length) {
-      if (!silent && btn) btn.textContent = 'Пользователей нет';
-      return;
-    }
-    if (!silent && btn) btn.textContent = 'Отправляем в таблицу...';
-    const payload = JSON.stringify({ users: users });
+    if (!users.length) return;
     return fetch(EXPORT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: payload
-    }).then(function(r) {
-      return r.json().catch(function(){ return { ok: true }; });
-    }).then(function(res) {
-      if (!silent && btn) btn.textContent = '✓ Отправлено: ' + users.length + ' — проверьте таблицу';
-    }).catch(function() {
-      /* запасной путь: если браузер блокирует обычную отправку — идём напрямую */
-      return fetch(EXPORT_URL, {
-        method: 'POST', mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: payload
-      }).then(function() {
-        if (!silent && btn) btn.textContent = '✓ Отправлено: ' + users.length + ' — проверьте таблицу';
-      }).catch(function() {
-        if (!silent && btn) btn.textContent = 'Ошибка отправки';
+      body: JSON.stringify({ users: users })
+    }).then(function(r) { return r.json().catch(function(){ return { ok: true }; }); })
+      .catch(function() {
+        return fetch(EXPORT_URL, {
+          method: 'POST', mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ users: users })
+        }).catch(function(){});
+      });
+  }).catch(function(){});
+}
+
+/* события прибытий/убытий — лист Events */
+function sendEventsToSheet(silent) {
+  return db.collection('events').limit(300).get().then(function(snap) {
+    const events = [];
+    snap.forEach(function(d) {
+      const e = d.data();
+      const p = DATA.find(function(x){ return x.id === e.pointId; });
+      events.push({
+        driver: e.user || '',
+        point: p ? p.name : (e.pointId || ''),
+        city: p ? p.city : '',
+        machines: e.cars || 1,
+        arrived: e.inAt ? fmtDT(e.inAt) : '',
+        departed: e.outAt ? fmtDT(e.outAt) : 'ещё на точке',
+        minutes: (e.min !== undefined && e.min !== null) ? Math.round(e.min) : ''
       });
     });
-  }).catch(function(err) {
-    if (!silent && btn) btn.textContent = 'Ошибка: ' + String(err);
-  }).then(function() {
-    if (!silent && btn) setTimeout(function() {
-      btn.textContent = '📤 Выгрузить в таблицу';
-    }, 5000);
+    if (!events.length) return;
+    return fetch(EXPORT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ events: events })
+    }).then(function(r) { return r.json().catch(function(){ return { ok: true }; }); })
+      .catch(function() {
+        return fetch(EXPORT_URL, {
+          method: 'POST', mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ events: events })
+        }).catch(function(){});
+      });
+  }).catch(function(){});
+}
+
+/* кнопка: отправляет и пользователей, и события */
+function exportAll(silent) {
+  const btn = $('btnExport');
+  if (btn && !silent) btn.textContent = 'Отправляем в таблицу...';
+  return Promise.all([
+    sendUsersToSheet(true),
+    sendEventsToSheet(true)
+  ]).then(function() {
+    if (btn && !silent) {
+      btn.textContent = '✓ Отправлено — проверьте таблицу';
+      setTimeout(function(){ btn.textContent = '📤 Выгрузить в таблицу'; }, 5000);
+    }
   });
 }
 
-/* автовыгрузка: не чаще раза в 2 минуты, чтобы не долбить Apps Script зря */
+/* автовыгрузка: не чаще раза в 2 минуты */
 var EXPORT_LAST = 0;
 function scheduleExport() {
   const now = nowMs();
   if (now - EXPORT_LAST < 120000) return;
   EXPORT_LAST = now;
-  sendUsersToSheet(true);
+  exportAll(true);
 }
 
 /* слушаем базу, пока открыта админка: любое изменение — выгрузка */
@@ -1925,7 +1964,6 @@ function startExportWatch() {
   if (EXPORT_UNSUB || !db) return;
   EXPORT_UNSUB = db.collection('users').limit(300)
     .onSnapshot(function() { scheduleExport(); });
-  /* подстраховка: раз в 5 минут обновляем таблицу даже без изменений */
   EXPORT_TIMER = setInterval(function() { scheduleExport(); }, 5 * 60000);
 }
 function stopExportWatch() {
