@@ -1897,18 +1897,7 @@ function sendUsersToSheet(silent) {
       });
       users.push(out);
     });
-    const f = document.createElement('form');
-    f.method = 'GET';
-    f.action = EXPORT_URL;
-    f.target = '_blank';
-    const i = document.createElement('input');
-    i.type = 'hidden';
-    i.name = 'payload';
-    i.value = JSON.stringify({ Users: users });
-    f.appendChild(i);
-    document.body.appendChild(f);
-    f.submit();
-    setTimeout(function(){ f.remove(); }, 5000);
+    window.location.href = EXPORT_URL + '?payload=' + encodeURIComponent(JSON.stringify({ Users: users }));
     return users.length;
   }).catch(function(err){
     if (!silent) console.log('Ошибка выгрузки: ' + err);
