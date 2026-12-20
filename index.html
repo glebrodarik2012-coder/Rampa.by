@@ -1432,6 +1432,7 @@ function playRadioUrl(url, onEnd) {
   const id = driveId(url);
   if (!id) { if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
+ try { radioAudio.pause(); radioAudio.removeAttribute('src'); radioAudio.load(); } catch(e){}
   radioAudio.src = 'https://drive.usercontent.google.com/download?id=' + id;
   const cleanup = function() {
     radioAudio.removeAttribute('src');
