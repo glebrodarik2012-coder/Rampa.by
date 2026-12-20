@@ -1908,7 +1908,6 @@ function sendUsersToSheet(silent) {
     return 0;
   });
 }
-Ф
 /* события прибытий/убытий — лист Events */
 function sendEventsToSheet(silent) {
   return db.collection('events').limit(300).get().then(function(snap) {
