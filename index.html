@@ -25,6 +25,10 @@
   .topbar label { font-size: 13px; color: #555; }
   .topbar .saved { font-size: 11px; color: #27ae60; }
   .toolbar { padding: 10px 16px 0; max-width: 720px; }
+  .searchrow { padding: 10px 16px 0; max-width: 720px; }
+  #searchBox { width: 100%; padding: 11px 14px; border: 1px solid #cfd8e0; border-radius: 10px;
+               font-size: 15px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  #searchBox:focus { outline: none; border-color: #3498db; }
   #points { padding: 8px 16px; display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
   .card { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .card h3 { margin: 0 0 4px; }
@@ -183,6 +187,12 @@
   <span><label>Город:</label>
     <select id="citySel" onchange="applyFilter()"><option value="">Все города</option></select>
   </span>
+</div>
+
+<!-- Строка поиска точек: фильтрует список и карту на лету -->
+<div class="searchrow">
+  <input id="searchBox" placeholder="🔍 Поиск точек: название, город, адрес..."
+         oninput="applyFilter()">
 </div>
 
 <div class="toolbar">
@@ -755,14 +765,25 @@ function tryRestore(cb) {
   }).catch(function(){ cb(false); });
 }
 
-/* ---------- Фильтры ---------- */
+/* ---------- Фильтры и поиск точек ---------- */
+/* строка поиска ищет по названию, городу, адресу и области */
+function searchQuery() {
+  const box = $('searchBox');
+  return box ? box.value.trim().toLowerCase() : '';
+}
 function filteredPoints() {
   const cn = $('countrySel') ? $('countrySel').value : '';
   const ob = $('oblastSel').value, ct = $('citySel').value;
+  const q = searchQuery();
   return DATA.filter(function(p) {
     if (cn && (p.country||'') !== cn) return false;
     if (ob && p.oblast !== ob) return false;
     if (ct && p.city !== ct) return false;
+    if (q) {
+      const hay = [p.name, p.city, p.address, p.oblast, p.country]
+        .filter(Boolean).join(' ').toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
     return true;
   });
 }
@@ -879,8 +900,12 @@ function renderPoints() {
   const box = $('points');
   const pts = filteredPoints();
   if (!pts.length) {
-    box.innerHTML = '<div class="card">В выбранной стране/области/городе точек нет. ' +
-      'Добавьте первую — кнопка «➕ Добавить точку».</div>';
+    const q = searchQuery();
+    box.innerHTML = '<div class="card">' +
+      (q ? 'По запросу «' + esc(q) + '» ничего не найдено. Очистите поиск или проверьте написание.'
+         : 'В выбранной стране/области/городе точек нет. ' +
+           'Добавьте первую — кнопка «➕ Добавить точку».') +
+    '</div>';
     return;
   }
   const mineByPoint = {};
@@ -1568,6 +1593,7 @@ function playRadioUrl(url, onEnd) {
   });
 }
 
+/* запасной путь: прямые ссылки Drive, если приёмник не ответил */
 function tryDirectDrive(id, onEnd) {
   const cand = [
     'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t',
@@ -1819,6 +1845,7 @@ function openDm(peer) {
       let media = '';
       if (m.fileId) {
         media = '<a class="filelink" href="javascript:void(0)" onclick="playDmAudio('+idx+')">▶ Прослушать</a>';
+        /* голосовые диалога тоже качаем в фон заранее */
         prefetchAudio(driveId(m.fileUrl));
       }
       return '<div class="msg" data-idx="'+idx+'" style="'+(mine?'background:#e8f6ee; margin-left:40px;':'')+'">'+
