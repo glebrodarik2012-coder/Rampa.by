@@ -559,6 +559,42 @@ function driveVideo(url) {
   return id ? SERVE_URL + '?id=' + id : url;
 }
 
+/* ---------- Кэш аудио: быстрая работа с записями ---------- */
+/* записи качаются в фоне заранее — нажатие ▶ играет мгновенно */
+var AUDIO_CACHE = {};   /* id -> Blob (готов к воспроизведению) */
+var AUDIO_PEND = {};    /* id -> массив колбэков, ждущих загрузку */
+
+function cachePush(id, blob) {
+  AUDIO_CACHE[id] = blob;
+  const keys = Object.keys(AUDIO_CACHE);
+  if (keys.length > 60) {           /* держим в памяти не больше 60 записей */
+    delete AUDIO_CACHE[keys[0]];
+  }
+}
+/* получить аудио: из кэша сразу, иначе качаем (и качаем в фоне для рации) */
+function getAudio(id, cb) {
+  if (AUDIO_CACHE[id]) { cb(AUDIO_CACHE[id], null); return; }
+  if (AUDIO_PEND[id]) { AUDIO_PEND[id].push(cb); return; }
+  AUDIO_PEND[id] = [cb];
+  loadAudioBlob(id, function(blob, err) {
+    const waiters = AUDIO_PEND[id] || [];
+    delete AUDIO_PEND[id];
+    if (blob) cachePush(id, blob);
+    waiters.forEach(function(w){ w(blob, err); });
+  });
+}
+/* фон-предзагрузка: если ещё не в кэше и не качается — качаем тихо */
+function prefetchAudio(id) {
+  if (!id || AUDIO_CACHE[id] || AUDIO_PEND[id]) return;
+  AUDIO_PEND[id] = [];
+  loadAudioBlob(id, function(blob, err) {
+    const waiters = AUDIO_PEND[id] || [];
+    delete AUDIO_PEND[id];
+    if (blob) cachePush(id, blob);
+    waiters.forEach(function(w){ w(blob, err); });
+  });
+}
+
 /* загрузка файла как данных через приёмник (обходит редиректы Drive) */
 function loadAudioBlob(id, cb) {
   fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs())
@@ -1175,6 +1211,8 @@ function renderMsgs(msgs) {
             '<span class="who">'+esc(m.user)+':</span>'+
             roleBadge(m.role, true)+' '+
             esc(m.text)+'<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
+    /* голосовые заранее качаем в фон — нажатие откроет их сразу */
+    if (isAudio) prefetchAudio(driveId(m.fileUrl));
   });
   $('chatMsgs').innerHTML = html || '<i>Сообщений пока нет</i>';
   LAST_MSGS = msgs;
@@ -1187,7 +1225,7 @@ function playChatAudio(idx) {
   if (!box) return;
   const link = box.querySelector('.filelink');
   if (link) link.textContent = '⏳ Загружаем...';
-  loadAudioBlob(driveId(m.fileUrl), function(blob, err) {
+  getAudio(driveId(m.fileUrl), function(blob, err) {
     if (!blob) { if (link) link.textContent = '⚠ Не открылось: ' + err; return; }
     const a = document.createElement('audio');
     a.controls = true;
@@ -1469,6 +1507,8 @@ function renderRadioMsg(m) {
     (id ? '<span class="replay" title="Прослушать">▶</span>' : '')+
     '<span class="when">'+fmtDT(m.time)+'</span>';
   if (id) {
+    /* запись сразу качается в фон — ▶ сработает мгновенно */
+    prefetchAudio(id);
     row.onclick = function() {
       stopCurrentRadio();
       radioQueue = [];
@@ -1490,7 +1530,7 @@ function playNextRadio() {
     playNextRadio();
   }, false);
 }
-/* раздача записей: файл тянем через приёмник, прямые ссылки — запасной путь */
+/* раздача записей: из кэша — мгновенно, иначе качаем через приёмник */
 function playRadioUrl(url, onEnd) {
   stopCurrentRadio();
   unlockRadio();
@@ -1499,9 +1539,9 @@ function playRadioUrl(url, onEnd) {
   if (!radioAudio) radioAudio = new Audio();
   try { radioAudio.pause(); } catch(e){}
   radioPlaying = true;
-  ptHintSet('⏳ Открываю запись...');
+  if (!AUDIO_CACHE[id]) ptHintSet('⏳ Открываю запись...');
 
-  loadAudioBlob(id, function(blob, err) {
+  getAudio(id, function(blob, err) {
     if (!blob) {
       console.warn('[радио] приёмник:', err);
       tryDirectDrive(id, onEnd);
@@ -1677,6 +1717,8 @@ function sendRadioBlob(blob, name, secs) {
   uploadFile(file, null, function(res) {
     if (!res.ok) { $('pttHint').textContent = 'Ошибка: '+res.error; return; }
     $('pttHint').textContent = 'Передано в эфир ✓';
+    /* свою свежую запись кладём в кэш — ▶ на неё сработает сразу */
+    cachePush(res.id, blob);
     db.collection('msgs').add({
       pointId: 'radio', user: u.name, role: u.role,
       text: '', time: nowMs(), fileId: res.id, fileUrl: res.url,
@@ -1777,6 +1819,7 @@ function openDm(peer) {
       let media = '';
       if (m.fileId) {
         media = '<a class="filelink" href="javascript:void(0)" onclick="playDmAudio('+idx+')">▶ Прослушать</a>';
+        prefetchAudio(driveId(m.fileUrl));
       }
       return '<div class="msg" data-idx="'+idx+'" style="'+(mine?'background:#e8f6ee; margin-left:40px;':'')+'">'+
         '<span class="who">'+esc(m.from)+':</span> '+esc(m.text)+
@@ -1792,7 +1835,7 @@ function playDmAudio(idx) {
   if (!box) return;
   const link = box.querySelector('.filelink');
   if (link) link.textContent = '⏳ Загружаем...';
-  loadAudioBlob(driveId(m.fileUrl), function(blob, err) {
+  getAudio(driveId(m.fileUrl), function(blob, err) {
     if (!blob) { if (link) link.textContent = '⚠ Не открылось: ' + err; return; }
     const a = document.createElement('audio');
     a.controls = true;
