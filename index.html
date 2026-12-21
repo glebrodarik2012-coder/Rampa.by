@@ -1438,40 +1438,32 @@ function playRadioUrl(url, onEnd) {
   const id = driveId(url);
   if (!id) { if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
-  try { radioAudio.pause(); radioAudio.removeAttribute('src'); radioAudio.load(); } catch(e){}
+  try { radioAudio.pause(); } catch(e){}
 
   const serveUrl = driveAudio(url);
   radioPlaying = true;
- ptHintSet('⏳ Открываю запись...');
+  ptHintSet('⏳ Открываю запись...');
+
   radioAudio.onended = function() {
     radioPlaying = false;
     if (onEnd) onEnd();
   };
   radioAudio.onerror = function() {
-ptHintSet('⚠ Не удалось проиграть запись — попробуйте ещё раз');
+    ptHintSet('⚠ Не удалось проиграть запись — попробуйте ещё раз');
     radioPlaying = false;
     if (onEnd) onEnd();
   };
-
-  fetch(serveUrl).then(function(r) {
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.blob();
-  }).then(function(blob) {
-    radioAudio.onerror = null;
-    radioAudio.src = URL.createObjectURL(blob);
-    return radioAudio.play();
-  }).then(function() {
-   ptHintSet('');
-  }).catch(function(err) {
-    /* запасной путь — прямая ссылка, если fetch не прошёл */
-    radioAudio.onerror = function() {
-      ptHintSet('⚠ Не удалось загрузить запись (' + (err && err.message ? err.message : err) + ')');
+  radioAudio.oncanplay = function() {
+    ptHintSet('');
+    radioAudio.play().catch(function(e) {
+      ptHintSet('⚠ ' + (e && e.name ? e.name : 'Ошибка') + ': ' + (e && e.message ? e.message : ''));
       radioPlaying = false;
       if (onEnd) onEnd();
-    };
-    radioAudio.src = serveUrl;
-    radioAudio.play().catch(function() {});
-  });
+    });
+  };
+
+  radioAudio.src = serveUrl;
+  radioAudio.load();
 }
 /* открыл рацию — на связи */
 function markMeOnline() {
