@@ -559,6 +559,20 @@ function driveVideo(url) {
   return id ? SERVE_URL + '?id=' + id : url;
 }
 
+/* загрузка файла как данных через приёмник (обходит редиректы Drive) */
+function loadAudioBlob(id, cb) {
+  fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs())
+    .then(function(r){ return r.json(); })
+    .then(function(res) {
+      if (!res.ok || !res.data) { cb(null, res.error || 'приёмник не ответил'); return; }
+      const bin = atob(res.data);
+      const bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      cb(new Blob([bytes], { type: res.mime || 'audio/webm' }), null);
+    })
+    .catch(function(err){ cb(null, String(err)); });
+}
+
 /* ---------- Регистрация: имя + телефон ---------- */
 function showReg() { $('regModal').style.display = 'flex'; $('regErr').textContent = ''; }
 function initReg() {
@@ -1144,7 +1158,7 @@ function renderMsgs(msgs) {
       const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(name) || (m.fileMime||'').indexOf('image')===0;
       const isVideo = /\.(mp4|mov|avi|3gp|mkv|webm)$/i.test(name) && (m.fileMime||'').indexOf('video')===0;
       if (isAudio) {
-        media = '<audio controls preload="none" src="'+driveAudio(m.fileUrl||'')+'"></audio>';
+        media = '<a class="filelink" href="javascript:void(0)" onclick="playChatAudio('+idx+')">▶ Прослушать голосовое</a>';
       } else if (isImage) {
         media = '<img class="thumbimg" src="'+driveThumb(m.fileUrl)+
                 '" onclick="expandPhoto(this, '+idx+')">';
@@ -1165,6 +1179,22 @@ function renderMsgs(msgs) {
   $('chatMsgs').innerHTML = html || '<i>Сообщений пока нет</i>';
   LAST_MSGS = msgs;
   $('chatMsgs').scrollTop = $('chatMsgs').scrollHeight;
+}
+function playChatAudio(idx) {
+  const m = LAST_MSGS[idx];
+  if (!m || !m.fileUrl) return;
+  const box = document.querySelector('.msg[data-idx="'+idx+'"]');
+  if (!box) return;
+  const link = box.querySelector('.filelink');
+  if (link) link.textContent = '⏳ Загружаем...';
+  loadAudioBlob(driveId(m.fileUrl), function(blob, err) {
+    if (!blob) { if (link) link.textContent = '⚠ Не открылось: ' + err; return; }
+    const a = document.createElement('audio');
+    a.controls = true;
+    a.src = URL.createObjectURL(blob);
+    if (link) link.replaceWith(a); else box.appendChild(a);
+    a.play().catch(function(){});
+  });
 }
 /* озвучка новых сообщений чата */
 var TTS_ON = true;
@@ -1460,7 +1490,7 @@ function playNextRadio() {
     playNextRadio();
   }, false);
 }
-/* раздача записей: раздачик открывает доступ, играет прямая ссылка Drive */
+/* раздача записей: файл тянем через приёмник, прямые ссылки — запасной путь */
 function playRadioUrl(url, onEnd) {
   stopCurrentRadio();
   unlockRadio();
@@ -1468,49 +1498,67 @@ function playRadioUrl(url, onEnd) {
   if (!id) { ptHintSet('⚠ Ссылка на запись повреждена'); if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
   try { radioAudio.pause(); } catch(e){}
-
-  /* тихо дёргаем раздачик: он откроет файл «для всех по ссылке».
-     Ответ читать не нужно, поэтому no-cors без ошибок */
-  try {
-    fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs(), { mode: 'no-cors' });
-  } catch(e) {}
-
-  /* первым пробуем наш приёмник — он же играет голосовые в чатах */
-  const candidates = [
-    SERVE_URL + '?id=' + id + '&t=' + nowMs(),
-    'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t',
-    'https://drive.google.com/uc?export=download&id=' + id
-  ];
-
   radioPlaying = true;
   ptHintSet('⏳ Открываю запись...');
-  let ci = 0;
 
-  const tryNext = function() {
-    if (ci >= candidates.length) {
-      ptHintSet('⚠ Запись не открылась. <a href="https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t" target="_blank">Открыть файл вручную ↗</a>');
-      radioPlaying = false;
-      if (onEnd) onEnd();
+  loadAudioBlob(id, function(blob, err) {
+    if (!blob) {
+      console.warn('[радио] приёмник:', err);
+      tryDirectDrive(id, onEnd);
       return;
     }
-    const u = candidates[ci++];
-    console.log('[радио] пробую:', u);
-    let done = false;
-    const timer = setTimeout(function() {
-      if (!done) { console.warn('[радио] таймаут:', u); tryNext(); }
-    }, 15000);
     radioAudio.oncanplay = function() {
-      done = true; clearTimeout(timer);
       ptHintSet('');
       radioAudio.play().catch(function(e) {
-        ptHintSet('⚠ ' + (e && e.name ? e.name : 'Ошибка') + ': ' + (e && e.message ? e.message : ''));
+        ptHintSet('⚠ ' + (e && e.message ? e.message : 'Ошибка'));
         radioPlaying = false;
         if (onEnd) onEnd();
       });
     };
     radioAudio.onerror = function() {
-      if (done) return;
-      done = true; clearTimeout(timer);
+      radioPlaying = false;
+      if (onEnd) onEnd();
+    };
+    radioAudio.onended = function() {
+      radioPlaying = false;
+      if (onEnd) onEnd();
+    };
+    radioAudio.src = URL.createObjectURL(blob);
+    radioAudio.load();
+  });
+}
+
+function tryDirectDrive(id, onEnd) {
+  const cand = [
+    'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t',
+    'https://drive.google.com/uc?export=download&id=' + id
+  ];
+  let ci = 0;
+  const tryNext = function() {
+    if (ci >= cand.length) {
+      ptHintSet('⚠ Запись не открылась — проверьте приёмник (Apps Script, New version)');
+      radioPlaying = false;
+      if (onEnd) onEnd();
+      return;
+    }
+    const u = cand[ci++];
+    console.log('[радио] пробую напрямую:', u);
+    let ok = false;
+    const timer = setTimeout(function() {
+      if (!ok) { console.warn('[радио] таймаут:', u); tryNext(); }
+    }, 15000);
+    radioAudio.oncanplay = function() {
+      ok = true; clearTimeout(timer);
+      ptHintSet('');
+      radioAudio.play().catch(function(e) {
+        ptHintSet('⚠ ' + (e && e.message ? e.message : 'Ошибка'));
+        radioPlaying = false;
+        if (onEnd) onEnd();
+      });
+    };
+    radioAudio.onerror = function() {
+      if (ok) return;
+      ok = true; clearTimeout(timer);
       console.warn('[радио] не открылось:', u);
       tryNext();
     };
@@ -1701,6 +1749,7 @@ function scanDrivers() {
 
 /* ---------- Личные диалоги ---------- */
 var activePeer = null;
+var DM_LAST = [];
 function openDm(peer) {
   activePeer = peer;
   $('radioModal').style.display = 'none';
@@ -1722,17 +1771,34 @@ function openDm(peer) {
           (m.from === activePeer && m.to === me)) arr.push(m);
     });
     arr.sort(function(a,b){ return a.time - b.time; });
-    $('dmMsgs').innerHTML = arr.map(function(m) {
+    DM_LAST = arr;
+    $('dmMsgs').innerHTML = arr.map(function(m, idx) {
       const mine = m.from === me;
       let media = '';
       if (m.fileId) {
-        media = '<audio controls preload="none" src="'+driveAudio(m.fileUrl)+'"></audio>';
+        media = '<a class="filelink" href="javascript:void(0)" onclick="playDmAudio('+idx+')">▶ Прослушать</a>';
       }
-      return '<div class="msg" style="'+(mine?'background:#e8f6ee; margin-left:40px;':'')+'">'+
+      return '<div class="msg" data-idx="'+idx+'" style="'+(mine?'background:#e8f6ee; margin-left:40px;':'')+'">'+
         '<span class="who">'+esc(m.from)+':</span> '+esc(m.text)+
         '<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
     }).join('') || '<i>Сообщений пока нет</i>';
     $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
+  });
+}
+function playDmAudio(idx) {
+  const m = DM_LAST[idx];
+  if (!m || !m.fileUrl) return;
+  const box = document.querySelector('#dmMsgs .msg[data-idx="'+idx+'"]');
+  if (!box) return;
+  const link = box.querySelector('.filelink');
+  if (link) link.textContent = '⏳ Загружаем...';
+  loadAudioBlob(driveId(m.fileUrl), function(blob, err) {
+    if (!blob) { if (link) link.textContent = '⚠ Не открылось: ' + err; return; }
+    const a = document.createElement('audio');
+    a.controls = true;
+    a.src = URL.createObjectURL(blob);
+    if (link) link.replaceWith(a); else box.appendChild(a);
+    a.play().catch(function(){});
   });
 }
 function sendDmVoice(f) {
