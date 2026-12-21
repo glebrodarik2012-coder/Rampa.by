@@ -1428,8 +1428,7 @@ function playNextRadio() {
     playNextRadio();
   }, false);
 }
-
-/* прямая раздача файла вместо старой ссылки-заглушки */
+/* прямая раздача файлов вместо старой ссылки-заглушки */
 function playRadioUrl(url, onEnd) {
   stopCurrentRadio();
   unlockRadio();
@@ -1437,30 +1436,41 @@ function playRadioUrl(url, onEnd) {
   if (!id) { if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
   try { radioAudio.pause(); radioAudio.removeAttribute('src'); radioAudio.load(); } catch(e){}
-  radioAudio.src = driveAudio(url);
-  const cleanup = function() {
-    radioAudio.removeAttribute('src');
+
+  const serveUrl = driveAudio(url);
+  radioPlaying = true;
+  $('#ptHint').textContent = '⏳ Открываю запись...';
+
+  radioAudio.onended = function() {
     radioPlaying = false;
     if (onEnd) onEnd();
   };
-  radioAudio.onended = cleanup;
   radioAudio.onerror = function() {
-    $('pttHint').textContent = '❗ Не удалось проиграть запись — попробуйте ещё раз';
-    cleanup();
+    $('#ptHint').textContent = '⚠ Не удалось проиграть запись — попробуйте ещё раз';
+    radioPlaying = false;
+    if (onEnd) onEnd();
   };
-  radioAudio.play().catch(function(err) {
-    const name = err && err.name ? err.name : String(err);
-    if (name === 'NotAllowedError') {
-      $('pttHint').textContent = '❗ Нажмите ▶ ещё раз — звук пойдёт';
-    } else if (name === 'NotSupportedError') {
-      $('pttHint').textContent = '❗ Файл в формате, который не читает браузер';
-    } else {
-      $('pttHint').textContent = '❗ Не удалось загрузить запись (' + name + ')';
-    }
-    cleanup();
+
+  fetch(serveUrl).then(function(r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.blob();
+  }).then(function(blob) {
+    radioAudio.onerror = null;
+    radioAudio.src = URL.createObjectURL(blob);
+    return radioAudio.play();
+  }).then(function() {
+    $('#ptHint').textContent = '';
+  }).catch(function(err) {
+    /* запасной путь — прямая ссылка, если fetch не прошёл */
+    radioAudio.onerror = function() {
+      $('#ptHint').textContent = '⚠ Не удалось загрузить запись (' + (err && err.message ? err.message : err) + ')';
+      radioPlaying = false;
+      if (onEnd) onEnd();
+    };
+    radioAudio.src = serveUrl;
+    radioAudio.play().catch(function() {});
   });
 }
-
 /* открыл рацию — на связи */
 function markMeOnline() {
   const u = getUser();
