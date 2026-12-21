@@ -539,8 +539,8 @@ function uploadFile(file, onProgress, cb) {
   fr.readAsDataURL(file);
 }
 function ptHintSet(text) {
-  const el = document.getElementById('ptHint');
-  if (el) el.textContent = text;
+  const el = document.getElementById('pttHint');
+  if (el) el.innerHTML = text;
 }
 function driveId(url) {
   const m = String(url||'').match(/[-\w]{25,}/);
@@ -1364,7 +1364,11 @@ function closeRadio() {
 function stopCurrentRadio() {
   if (radioAudio) {
     try { radioAudio.pause(); } catch(e){}
+    radioAudio.onended = null;
+    radioAudio.onerror = null;
+    radioAudio.oncanplay = null;
     radioAudio.removeAttribute('src');
+    try { radioAudio.load(); } catch(e){}
   }
   radioPlaying = false;
 }
@@ -1431,39 +1435,60 @@ function playNextRadio() {
     playNextRadio();
   }, false);
 }
-/* прямая раздача файлов вместо старой ссылки-заглушки */
+/* раздача записей: раздачик, затем прямые ссылки Drive */
 function playRadioUrl(url, onEnd) {
   stopCurrentRadio();
   unlockRadio();
   const id = driveId(url);
-  if (!id) { if (onEnd) onEnd(); return; }
+  if (!id) { ptHintSet('⚠ Ссылка на запись повреждена'); if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
   try { radioAudio.pause(); } catch(e){}
 
-  const serveUrl = driveAudio(url);
+  const candidates = [];
+  if (SERVE_URL) candidates.push(SERVE_URL + '?id=' + id + '&t=' + nowMs());
+  candidates.push('https://drive.google.com/uc?export=download&id=' + id);
+  candidates.push('https://docs.google.com/uc?export=download&id=' + id);
+
   radioPlaying = true;
   ptHintSet('⏳ Открываю запись...');
+  let ci = 0;
 
-  radioAudio.onended = function() {
-    radioPlaying = false;
-    if (onEnd) onEnd();
-  };
-  radioAudio.onerror = function() {
-    ptHintSet('⚠ Не удалось проиграть запись — попробуйте ещё раз');
-    radioPlaying = false;
-    if (onEnd) onEnd();
-  };
-  radioAudio.oncanplay = function() {
-    ptHintSet('');
-    radioAudio.play().catch(function(e) {
-      ptHintSet('⚠ ' + (e && e.name ? e.name : 'Ошибка') + ': ' + (e && e.message ? e.message : ''));
+  const tryNext = function() {
+    if (ci >= candidates.length) {
+      ptHintSet('⚠ Запись не открылась. <a href="https://drive.google.com/uc?export=download&id=' + id + '" target="_blank">Открыть файл вручную ↗</a>');
       radioPlaying = false;
       if (onEnd) onEnd();
-    });
+      return;
+    }
+    const u = candidates[ci++];
+    console.log('[радио] пробую:', u);
+    let done = false;
+    const timer = setTimeout(function() {
+      if (!done) { console.warn('[радио] таймаут:', u); tryNext(); }
+    }, 15000);
+    radioAudio.oncanplay = function() {
+      done = true; clearTimeout(timer);
+      ptHintSet('');
+      radioAudio.play().catch(function(e) {
+        ptHintSet('⚠ ' + (e && e.name ? e.name : 'Ошибка') + ': ' + (e && e.message ? e.message : ''));
+        radioPlaying = false;
+        if (onEnd) onEnd();
+      });
+    };
+    radioAudio.onerror = function() {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      console.warn('[радио] не открылось:', u);
+      tryNext();
+    };
+    radioAudio.onended = function() {
+      radioPlaying = false;
+      if (onEnd) onEnd();
+    };
+    radioAudio.src = u;
+    radioAudio.load();
   };
-
-  radioAudio.src = serveUrl;
-  radioAudio.load();
+  tryNext();
 }
 /* открыл рацию — на связи */
 function markMeOnline() {
