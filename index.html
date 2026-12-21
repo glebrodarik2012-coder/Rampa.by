@@ -1199,7 +1199,7 @@ function loadChat() {
       const arr = [];
       snap.forEach(function(d){ arr.push(d.data()); });
       arr.sort(function(a,b){ return a.time - b.time; });
-     speakNew(arr);
+      speakNew(arr);
       renderMsgs(arr);
     }, function(err){ console.log('chat', err); });
 }
@@ -1475,7 +1475,9 @@ function playRadioUrl(url, onEnd) {
     fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs(), { mode: 'no-cors' });
   } catch(e) {}
 
+  /* первым пробуем наш приёмник — он же играет голосовые в чатах */
   const candidates = [
+    SERVE_URL + '?id=' + id + '&t=' + nowMs(),
     'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t',
     'https://drive.google.com/uc?export=download&id=' + id
   ];
@@ -1622,7 +1624,7 @@ $('pttBtn').addEventListener('click', function() {
 function sendRadioBlob(blob, name, secs) {
   const u = getUser();
   if (RADIO_BANNED) { $('pttHint').textContent = '🔇 Мут рации — эфир закрыт для вас'; return; }
-  $('pttHint').textContent = 'Отправляем запись ('+secs+' сек)...';
+  $('pttHint').textContent = 'Отправляем запись...';
   const file = new File([blob], name, { type: blob.type || 'audio/webm' });
   uploadFile(file, null, function(res) {
     if (!res.ok) { $('pttHint').textContent = 'Ошибка: '+res.error; return; }
