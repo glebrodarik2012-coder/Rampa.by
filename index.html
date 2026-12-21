@@ -538,7 +538,10 @@ function uploadFile(file, onProgress, cb) {
   };
   fr.readAsDataURL(file);
 }
-
+function ptHintSet(text) {
+  const el = document.getElementById('ptHint');
+  if (el) el.textContent = text;
+}
 function driveId(url) {
   const m = String(url||'').match(/[-\w]{25,}/);
   return m ? m[0] : '';
@@ -1439,14 +1442,13 @@ function playRadioUrl(url, onEnd) {
 
   const serveUrl = driveAudio(url);
   radioPlaying = true;
-  $('#ptHint').textContent = '⏳ Открываю запись...';
-
+ ptHintSet('⏳ Открываю запись...');
   radioAudio.onended = function() {
     radioPlaying = false;
     if (onEnd) onEnd();
   };
   radioAudio.onerror = function() {
-    $('#ptHint').textContent = '⚠ Не удалось проиграть запись — попробуйте ещё раз';
+ptHintSet('⚠ Не удалось проиграть запись — попробуйте ещё раз');
     radioPlaying = false;
     if (onEnd) onEnd();
   };
@@ -1459,11 +1461,11 @@ function playRadioUrl(url, onEnd) {
     radioAudio.src = URL.createObjectURL(blob);
     return radioAudio.play();
   }).then(function() {
-    $('#ptHint').textContent = '';
+   ptHintSet('');
   }).catch(function(err) {
     /* запасной путь — прямая ссылка, если fetch не прошёл */
     radioAudio.onerror = function() {
-      $('#ptHint').textContent = '⚠ Не удалось загрузить запись (' + (err && err.message ? err.message : err) + ')';
+      ptHintSet('⚠ Не удалось загрузить запись (' + (err && err.message ? err.message : err) + ')');
       radioPlaying = false;
       if (onEnd) onEnd();
     };
