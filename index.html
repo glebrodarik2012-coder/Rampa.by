@@ -1446,7 +1446,7 @@ function playRadioUrl(url, onEnd) {
 
   const candidates = [];
   if (SERVE_URL) candidates.push(SERVE_URL + '?id=' + id + '&t=' + nowMs());
-  candidates.push('https://drive.google.com/uc?export=download&id=' + id);
+  candidates.push('https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t');
   candidates.push('https://docs.google.com/uc?export=download&id=' + id);
 
   radioPlaying = true;
