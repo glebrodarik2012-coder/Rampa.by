@@ -4,11 +4,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Монитор очередей</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚚</text></svg>">
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-<style>
+<title>Рампа — монитор очередей приёмки для водителей</title>
+<meta name="description" content="Рампа — сайт для водителей: точки приёмки, очереди на рампах, чаты, рация и кто рядом. Смолевичи, Минская область.">
+<meta name="keywords" content="Рампа, монитор очередей, точки приёмки, приёмка, водители, Смолевичи">
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
   header { background: #2c3e50; color: #fff; padding: 10px 12px; font-size: 18px; font-weight: bold;
@@ -300,8 +298,11 @@
       <input id="pCity" placeholder="Например: Смолевичи">
       <label>Адрес *</label>
       <input id="pAddress" placeholder="Улица, дом">
-      <label>Телефон магазина</label>
-      <input id="pPhone" placeholder="+375 29 123-45-67">
+      <label>Телефон магазина (если номера нет — нажмите «Нету номера»)</label>
+<div style="display:flex; gap:8px; align-items:center;">
+  <input id="pPhone" placeholder="+375 29 123-45-67" style="flex:1;">
+  <button type="button" class="btn btn-out" onclick="setNoPhone()" style="margin:0;">Нету номера</button>
+</div>
       <div class="row2">
         <div><label>Открытие</label><input id="pOpen" placeholder="08:00"></div>
         <div><label>Закрытие</label><input id="pClose" placeholder="23:59"></div>
@@ -1111,6 +1112,11 @@ function openAdd() {
   $('addModal').style.display = 'flex';
 }
 function closeAdd(){ $('addModal').style.display='none'; }
+ /* кнопка «Нету»: у точки нет номера телефона */
+function setNoPhone() {
+  $('pPhone').value = '';
+  $('pPhone').placeholder = 'Нет номера';
+}
 function toggleCountry() {
   const by = $('pCountry').value === 'Беларусь';
   $('pOblastWrap').style.display = by ? 'block' : 'none';
