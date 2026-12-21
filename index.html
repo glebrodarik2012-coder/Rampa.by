@@ -1435,7 +1435,7 @@ function playNextRadio() {
     playNextRadio();
   }, false);
 }
-/* раздача записей: раздачик, затем прямые ссылки Drive */
+/* раздача записей: раздачик открывает доступ, играет прямая ссылка Drive */
 function playRadioUrl(url, onEnd) {
   stopCurrentRadio();
   unlockRadio();
@@ -1444,10 +1444,16 @@ function playRadioUrl(url, onEnd) {
   if (!radioAudio) radioAudio = new Audio();
   try { radioAudio.pause(); } catch(e){}
 
-  const candidates = [];
-  if (SERVE_URL) candidates.push(SERVE_URL + '?id=' + id + '&t=' + nowMs());
-  candidates.push('https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t');
-  candidates.push('https://docs.google.com/uc?export=download&id=' + id);
+  /* тихо дёргаем раздачик: он откроет файл «для всех по ссылке».
+     Ответ читать не нужно, поэтому no-cors без ошибок */
+  try {
+    fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs(), { mode: 'no-cors' });
+  } catch(e) {}
+
+  const candidates = [
+    'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t',
+    'https://drive.google.com/uc?export=download&id=' + id
+  ];
 
   radioPlaying = true;
   ptHintSet('⏳ Открываю запись...');
@@ -1455,7 +1461,7 @@ function playRadioUrl(url, onEnd) {
 
   const tryNext = function() {
     if (ci >= candidates.length) {
-      ptHintSet('⚠ Запись не открылась. <a href="https://drive.google.com/uc?export=download&id=' + id + '" target="_blank">Открыть файл вручную ↗</a>');
+      ptHintSet('⚠ Запись не открылась. <a href="https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t" target="_blank">Открыть файл вручную ↗</a>');
       radioPlaying = false;
       if (onEnd) onEnd();
       return;
