@@ -1166,6 +1166,30 @@ function renderMsgs(msgs) {
   LAST_MSGS = msgs;
   $('chatMsgs').scrollTop = $('chatMsgs').scrollHeight;
 }
+/* озвучка новых сообщений чата */
+var TTS_ON = true;
+function speakNew(arr) {
+  if (!('speechSynthesis' in window)) return;
+  var last = 0;
+  for (var i = 0; i < arr.length; i++) if (arr[i].time > last) last = arr[i].time;
+  if (window.TTS_LAST === undefined) { window.TTS_LAST = last; return; }
+  if (!TTS_ON) { window.TTS_LAST = last; return; }
+  var me = (getUser() || {}).name;
+  var fresh = arr.filter(function(m){
+    return m.time > window.TTS_LAST && m.user !== me;
+  });
+  window.TTS_LAST = last;
+  if (!fresh.length) return;
+  var text = fresh.map(function(m){
+    if (m.fileId) return m.user + ': ' + (m.fileName ? 'прислал файл ' + m.fileName : 'голосовое сообщение');
+    return m.user + ': ' + (m.text || '');
+  }).join('. ');
+  var u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ru-RU';
+  u.rate = 1;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
 function loadChat() {
   if (!activePoint || !db) return;
   if (chatUnsub) { chatUnsub(); chatUnsub = null; }
@@ -1175,6 +1199,7 @@ function loadChat() {
       const arr = [];
       snap.forEach(function(d){ arr.push(d.data()); });
       arr.sort(function(a,b){ return a.time - b.time; });
+     speakNew(arr);
       renderMsgs(arr);
     }, function(err){ console.log('chat', err); });
 }
