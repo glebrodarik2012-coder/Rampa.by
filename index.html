@@ -473,6 +473,7 @@ var fbConfig = {
 };
 /* Адрес приёмника файлов (Apps Script /exec) */
 var UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbz99AkKEwfy01nnAtk3GOF0jFBgQxjT1GQL7L2pEfL6s-eVrARSu7wBsy1xwqZAAhvpEw/exec';
+var SERVE_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0nkdng-B43J9WJ_MYboJKiBlYKYy7sO2lvje9AdusqKgei3Shx7g/exec';
 /* Имена администраторов. Чтобы дать админку ещё кому-то —
    допишите имя через запятую: ['Матвей Родак', 'Вася'] */
 var ADMIN_NAMES = ['Матвей Родак'];
@@ -544,16 +545,15 @@ function driveId(url) {
 }
 function driveThumb(url) {
   const id = driveId(url);
-  return id ? 'https://drive.google.com/thumbnail?id='+id+'&sz=w1000' : url;
+  return id ? SERVE_URL + '?id=' + id : url;
 }
-/* прямая раздача файла с серверов Google — играет в браузере без заглушки Drive */
 function driveAudio(url) {
   const id = driveId(url);
-  return id ? 'https://drive.usercontent.google.com/download?id='+id : url;
+  return id ? SERVE_URL + '?id=' + id : url;
 }
 function driveVideo(url) {
   const id = driveId(url);
-  return id ? 'https://drive.usercontent.google.com/download?id='+id : url;
+  return id ? SERVE_URL + '?id=' + id : url;
 }
 
 /* ---------- Регистрация: имя + телефон ---------- */
@@ -1437,7 +1437,7 @@ function playRadioUrl(url, onEnd) {
   if (!id) { if (onEnd) onEnd(); return; }
   if (!radioAudio) radioAudio = new Audio();
   try { radioAudio.pause(); radioAudio.removeAttribute('src'); radioAudio.load(); } catch(e){}
-  radioAudio.src = 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t';
+  radioAudio.src = driveAudio(url);
   const cleanup = function() {
     radioAudio.removeAttribute('src');
     radioPlaying = false;
