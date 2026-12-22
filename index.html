@@ -177,7 +177,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 </head>
  <style>
-  .garland { position: fixed; top: 0; left: 0; width: 100%; z-index: 9998; pointer-events: none; }
+  .garland { position: absolute; top: 0; left: 0; width: 100%; z-index: 9998; pointer-events: none; }
   .garland svg { display: block; width: 100%; height: auto; }
   @keyframes flicker { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
 </style>
@@ -2369,13 +2369,32 @@ function boot() {
 $('radioRadius').addEventListener('change', markMeOnline);
 boot();
 </script>
-<div class="garland">
-  <span style="color:#ff4d4d"></span>
-  <span style="color:#ffd24d; animation-delay:0.2s"></span>
-  <span style="color:#4dff88; animation-delay:0.4s"></span>
-  <span style="color:#4dd2ff; animation-delay:0.6s"></span>
-  <span style="color:#b04dff; animation-delay:0.8s"></span>
-  <span style="color:#ff4d94; animation-delay:1s"></span>
-</div>
+ <style>
+  #snowCanvas { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9997; }
+</style>
+<canvas id="snowCanvas"></canvas>
+<script>
+(function(){
+  var c = document.getElementById('snowCanvas'), ctx = c.getContext('2d');
+  var flakes = [], W, H;
+  function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+  window.addEventListener('resize', resize); resize();
+  for (var i = 0; i < 100; i++) {
+    flakes.push({ x: Math.random()*W, y: Math.random()*H,
+      r: Math.random()*3 + 1, s: Math.random()*1.2 + 0.5,
+      d: Math.random()*2 - 1 });
+  }
+  setInterval(function(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i];
+      f.y += f.s; f.x += Math.sin(f.y/30)*f.d*0.3;
+      if (f.y > H) { f.y = -5; f.x = Math.random()*W; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI*2); ctx.fill();
+    }
+  }, 33);
+})();
+</script>
 </body>
 </html>
