@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Свободная рампа</title>
 <meta name="description" content="Свободная Рампа — сайт для водителей: точки приёмки, очереди на рампах, чаты, рация и кто рядом.">
-<meta name="keywords" content="Свободная рампа, монитор очередей, точки приёмки, приёмка, водители,">
+<meta name="keywords" content="Свободная рампа, монитор очередей, точки приёмки, приёмка, водители">
  <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
@@ -241,6 +241,7 @@
 <header>
   <span class="ttl">🚚 Свободная рампа</span>
   <button class="btn-radio" onclick="openRadio()">📻 Рация</button>
+  <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d" onclick="openAdmin()">🛡</button>
 </header>
@@ -316,6 +317,19 @@
       <div class="addErr" id="regErr"></div>
       <button class="btn btn-add" onclick="doRegister()">Зарегистрироваться</button>
     </div>
+  </div>
+</div>
+
+<!-- Выбор точки приёмщика -->
+<div id="pickModal" class="modal">
+  <div class="box" style="max-width:400px;">
+    <b>🏪 Ваша точка приёмки</b>
+    <div style="font-size:13px;color:#777;margin:6px 0;">Выберите точку — водители увидят, что на ней есть приёмщик.</div>
+    <select id="pickSel" style="width:100%;padding:9px;border:1px solid #ccc;border-radius:6px;"></select>
+    <div class="addErr" id="pickErr"></div>
+    <button class="btn btn-add" onclick="savePickPoint()">На этой точке</button>
+    <button class="btn btn-out" onclick="clearPickPoint()">Снять себя с точки</button>
+    <button class="btn" onclick="closePick()">Закрыть</button>
   </div>
 </div>
 
@@ -541,7 +555,7 @@
       <option value="72">3 суток</option>
       <option value="168">7 суток</option>
       <option value="720">30 суток</option>
-      <option value="0" selected>Навсегда</option>
+      <option value="0" selected>Навсегda</option>
     </select>
     <div class="addErr" id="admErr"></div>
     <button class="btn btn-out" onclick="doBan(true)">Забанить</button>
@@ -728,38 +742,49 @@ function doRegister() {
     return;
   }
   $('regErr').textContent = 'Проверяем...';
-  db.collection('users').where('name','==',name).limit(5).get().then(function(q) {
-    let taken = false;
-    q.forEach(function(d){ if (d.id !== phone) taken = true; });
-    if (taken) {
-      $('regErr').textContent = 'Имя «' + name + '» уже занято другим номером. Выберите другое имя.';
+  db.collection('users').doc(phone).get().then(function(docPhone) {
+    if (docPhone.exists) {
+      $('regErr').textContent = 'Этот номер уже зарегистрирован (имя «' +
+        (docPhone.data().name || '') + '»). Просто впишите своё имя в шапке сайта.';
       return;
     }
-    const data = { name: name, role: role, phone: phone, ts: nowMs() };
-    db.collection('users').doc(phone).set(data, { merge: true }).then(function() {
-      localStorage.setItem('mq_name', name);
-      localStorage.setItem('mq_phone', phone);
-      localStorage.setItem('mq_role', role);
-      USER_PHONE = phone;
-      USER_ROLE = role;
-      $('name').value = name;
-      $('regModal').style.display = 'none';
-      updateAuthUi();
-      watchMe();
-      refreshUsers();
-    }).catch(function(err){ $('regErr').textContent = 'Ошибка: ' + err; });
+    return db.collection('users').where('name','==',name).limit(5).get().then(function(q) {
+      let taken = false;
+      q.forEach(function(d){ if (d.id !== phone) taken = true; });
+      if (taken) {
+        $('regErr').textContent = 'Имя «' + name + '» уже занято другим номером. Выберите другое имя.';
+        return;
+      }
+      const data = { name: name, role: role, phone: phone, ts: nowMs() };
+      return db.collection('users').doc(phone).set(data, { merge: true }).then(function() {
+        localStorage.setItem('mq_name', name);
+        localStorage.setItem('mq_phone', phone);
+        localStorage.setItem('mq_role', role);
+        USER_PHONE = phone;
+        USER_ROLE = role;
+        $('name').value = name;
+        $('regModal').style.display = 'none';
+        updateAuthUi();
+        watchMe();
+        refreshUsers();
+        if (role === 'receiver') setTimeout(openPickPoint, 400);
+      });
+    });
   }).catch(function(err){ $('regErr').textContent = 'Ошибка: ' + err; });
 }
 
 /* ---------- Имя в шапке: редактируется на месте ---------- */
 var USER_PHONE = '', USER_ROLE = 'driver';
+var RECV_POINT = null;
 function loadUser() {
   const nm = localStorage.getItem('mq_name');
   if (nm) $('name').value = nm;
   USER_PHONE = localStorage.getItem('mq_phone') || '';
   USER_ROLE = localStorage.getItem('mq_role') || 'driver';
+  RECV_POINT = localStorage.getItem('mq_point') || null;
 }
 function updateAuthUi() {
+  updatePickBtn();
   updateSavedHint();
   updateAdminBtn();
 }
@@ -806,6 +831,7 @@ function saveNameEdit() {
       .then(function() {
         $('savedHint').textContent = '✓ имя изменено на «' + newName + '»';
         updateAdminBtn();
+        if (RECV_POINT) fixNameInPoint(oldName);
         /* переносим свои открытые прибытия на новое имя */
         db.collection('events').where('user','==',oldName).limit(50).get()
           .then(function(snap) {
@@ -831,6 +857,93 @@ function getUser() {
            role: USER_ROLE || 'driver', phone: USER_PHONE };
 }
 function isAdmin() { return ADMIN_NAMES.indexOf(getUser().name) >= 0; }
+
+/* ---------- Точка приёмщика ---------- */
+function openPickPoint() {
+  if (USER_ROLE !== 'receiver') return;
+  const sel = $('pickSel');
+  sel.innerHTML = DATA.slice().sort(function(a,b){ return a.name.localeCompare(b.name); })
+    .map(function(p){
+      return '<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.city||'')+')'+
+        (p.id === RECV_POINT ? ' — ваша' : '')+'</option>';
+    }).join('');
+  if (RECV_POINT) sel.value = RECV_POINT;
+  $('pickErr').textContent = '';
+  $('pickModal').style.display = 'flex';
+}
+function closePick(){ $('pickModal').style.display = 'none'; }
+
+function peopleSwap(oldId, newId, cb) {
+  const me = getUser();
+  const jobs = [];
+  if (oldId && oldId !== newId) {
+    const ref = db.collection('points').doc(oldId);
+    jobs.push(db.runTransaction(function(t) {
+      return t.get(ref).then(function(s) {
+        if (!s.exists) return;
+        t.update(ref, { people: (s.data().people||[]).filter(function(x){ return x.user !== me.name; }) });
+        return Promise.resolve();
+      });
+    }));
+  }
+  if (newId) {
+    const ref2 = db.collection('points').doc(newId);
+    jobs.push(db.runTransaction(function(t) {
+      return t.get(ref2).then(function(s) {
+        if (!s.exists) return;
+        const ppl = (s.data().people||[]).filter(function(x){ return x.user !== me.name; });
+        ppl.push({ user: me.name, role: 'receiver' });
+        t.update(ref2, { people: ppl });
+        return Promise.resolve();
+      });
+    }));
+  }
+  Promise.all(jobs).then(function(){ if (cb) cb(); }).catch(function(){ if (cb) cb(); });
+}
+
+function savePickPoint() {
+  const id = $('pickSel').value;
+  if (!id) { $('pickErr').textContent = 'Выберите точку'; return; }
+  const old = RECV_POINT;
+  RECV_POINT = id;
+  localStorage.setItem('mq_point', id);
+  $('pickErr').textContent = 'Сохраняем...';
+  peopleSwap(old, id, function() {
+    $('pickErr').textContent = '✓ Вы приёмщик на этой точке';
+    updatePickBtn();
+    setTimeout(closePick, 600);
+  });
+}
+function clearPickPoint() {
+  const old = RECV_POINT;
+  RECV_POINT = null;
+  localStorage.removeItem('mq_point');
+  peopleSwap(old, null, function() {
+    $('pickErr').textContent = '✓ Сняли себя с точки';
+    updatePickBtn();
+  });
+}
+function updatePickBtn() {
+  if (!$('btnPick')) return;
+  $('btnPick').style.display = (USER_ROLE === 'receiver' && getUser().name) ? 'inline-block' : 'none';
+  const p = DATA.find(function(x){ return x.id === RECV_POINT; });
+  $('btnPick').textContent = RECV_POINT
+    ? '🏪 ' + (p ? p.name : 'моя точка') : '🏪 Моя точка';
+}
+/* если приёмщик сменил имя — обновляем запись на его точке */
+function fixNameInPoint(oldName) {
+  if (!RECV_POINT || !db) return;
+  const me = getUser();
+  db.collection('points').doc(RECV_POINT).get().then(function(s) {
+    if (!s.exists) return;
+    let changed = false;
+    const ppl = (s.data().people||[]).map(function(x) {
+      if (x.user === oldName) { changed = true; return { user: me.name, role: x.role }; }
+      return x;
+    });
+    if (changed) db.collection('points').doc(RECV_POINT).update({ people: ppl });
+  }).catch(function(){});
+}
 
 function roleBadge(role, mini) {
   if (role === 'receiver')
@@ -2046,6 +2159,7 @@ function watchMe() {
       USER_ROLE = res.role;
       localStorage.setItem('mq_role', res.role);
       updateSavedHint();
+      updatePickBtn();
     }
     const active = function(t, until){ return t ? (until === 0 || until > nowMs()) : false; };
     if (res.banned && (res.banUntil === 0 || res.banUntil > nowMs())) {
@@ -2388,6 +2502,7 @@ function boot() {
     if (!map) loadMap(); else renderMap();
     fillCountries();
     renderPoints();
+    updatePickBtn();
   }, function(err) {
     $('points').innerHTML =
       '<div class="err">❌ Ошибка базы: '+esc(err && err.message ? err.message : String(err))+
