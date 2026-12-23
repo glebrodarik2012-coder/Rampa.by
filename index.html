@@ -597,7 +597,7 @@ var COLORS = { free: '#2ecc71', busy: '#f39c12', full: '#e74c3c' };
 var STATUS_LABEL = { free: 'Свободно', busy: 'Занято', full: 'Очередь' };
 var CHAT_BANNED = false, RADIO_BANNED = false;
 var chatUnsub = null, radioUnsub = null, dmUnsub = null, meUnsub = null;
-var MAX_VIDEO_MB = 10;
+var MAX_VIDEO_MB = 20;
 var MAX_RADIO_SEC = 59;
 
 function $(id) { return document.getElementById(id); }
@@ -733,7 +733,7 @@ function doRegister() {
   const phone = digits($('regPhone').value);
   const role = $('regRole').value;
   if (name.length < 2) { $('regErr').textContent = 'Введите имя (минимум 2 буквы)'; return; }
-  if (phone.length < 9) {
+   if (phone.length < 9) {
     $('regErr').textContent = 'Введите настоящий номер телефона, например +375 29 123-45-67';
     return;
   }
@@ -771,7 +771,6 @@ function doRegister() {
       });
     });
   }).catch(function(err){ $('regErr').textContent = 'Ошибка: ' + err; });
-}
 
 /* ---------- Имя в шапке: редактируется на месте ---------- */
 var USER_PHONE = '', USER_ROLE = 'driver';
