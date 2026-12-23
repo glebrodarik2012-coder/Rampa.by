@@ -383,7 +383,7 @@
         <div><input id="pLat" placeholder="широта"></div>
         <div><input id="pLng" placeholder="долгота"></div>
       </div>
-      <button class="btn btn-fs" onclick="pickOnMap()">🗺 Указать на карте</button>
+      <button class="btn btn-fs" style="margin-top:10px;" onclick="pickOnMap()">🗺 Указать на карте</button>
       <span id="geoHint" style="font-size:12px;color:#777"></span>
       <div class="addErr" id="addErr"></div>
       <button class="btn btn-add" onclick="submitPoint()">Добавить точку</button>
@@ -564,7 +564,7 @@ var CONFIG_OK = fbConfig.apiKey.indexOf('ВСТАВЬ') === -1 &&
                 fbConfig.projectId.indexOf('ВСТАВЬ') === -1;
 
 var db = null;
-var DATA = [], MINE = [], USERS = [];
+var DATA = [], MINE = [], USERS = [], VISITED = [];
 var map = null, markersLayer = null, activePoint = null;
 var LAST_MSGS = [];
 var COLORS = { free: '#2ecc71', busy: '#f39c12', full: '#e74c3c' };
@@ -787,15 +787,7 @@ function saveNameEdit() {
             snap.forEach(function(d){ batch.update(d.ref, { user: newName }); });
             return batch.commit();
           }).catch(function(){});
-        db.collection('events').where('user','==',newName).limit(50).get()
-          .then(function(snap) {
-            MINE = [];
-            snap.forEach(function(d) {
-              const e = d.data();
-              if (!e.outAt) { e.id = d.id; MINE.push(e); }
-            });
-            renderPoints();
-          }).catch(function(){});
+        loadMyEvents();
       })
       .catch(function(err){
         $('name').value = oldName;
@@ -1003,7 +995,7 @@ function renderPoints() {
         '<span class="hours">'+esc(p.openTime)+'–'+esc(p.closeTime)+'</span>'+
         ' · рамп: '+p.ramps+'</div>'+
       '<div class="starsrow">Оценка: '+avgLabel+' '+starsHtml+
-        '<span class="hint">нажмите звезду</span></div>'+
+        '<span class="hint">оценка — только после визита</span></div>'+
       avgMin+
       '<div class="stats">'+
         '<span class="badge" style="background:'+COLORS[p.status]+'">'+STATUS_LABEL[p.status]+'</span>'+
@@ -1021,9 +1013,32 @@ function renderPoints() {
   }).join('');
 }
 
+/* ---------- Мои события: открытые и завершённые визиты ---------- */
+/* открытые (без outAt) идут в MINE — кнопка «Убыл»;
+   завершённые (с outAt) собираем в VISITED — право ставить оценку */
+function loadMyEvents(cb) {
+  const u = getUser();
+  if (!u.name) { MINE = []; VISITED = []; renderPoints(); if (cb) cb(); return; }
+  db.collection('events').where('user','==',u.name).limit(100).get().then(function(snap) {
+    MINE = []; VISITED = [];
+    snap.forEach(function(d) {
+      const e = d.data();
+      e.id = d.id;
+      if (!e.outAt) MINE.push(e);
+      else if (VISITED.indexOf(e.pointId) < 0) VISITED.push(e.pointId);
+    });
+    renderPoints();
+    if (cb) cb();
+  }).catch(function(){ if (cb) cb(); });
+}
+
 function doRate(pointId, stars) {
   const u = getUser();
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (VISITED.indexOf(pointId) < 0) {
+    alert('Оценить точку можно только после визита: нажмите «Прибыл», а когда уедете — «Убыл» 🙂');
+    return;
+  }
   const ref = db.collection('points').doc(pointId);
   ref.get().then(function(snap) {
     if (!snap.exists) return;
@@ -1078,15 +1093,7 @@ function submitCars() {
       cars: CARS_VAL, inAt: nowMs(), outAt: null
     }).then(function() {
       /* сразу обновляем свой список открытых прибытий — кнопка сменится мгновенно */
-      db.collection('events').where('user','==',u.name).limit(50).get()
-        .then(function(snap) {
-          MINE = [];
-          snap.forEach(function(d) {
-            const e = d.data();
-            if (!e.outAt) { e.id = d.id; MINE.push(e); }
-          });
-          renderPoints();
-        });
+      loadMyEvents();
     });
   }).catch(function(err){ alert('Ошибка: '+err); });
 }
@@ -1132,6 +1139,8 @@ function skipRate() {
 function finishCheckOut(u, stars) {
   const out = RATE_OUT;
   RATE_OUT = null;
+  /* уехали с точки — теперь можно оценивать */
+  if (VISITED.indexOf(out.pointId) < 0) VISITED.push(out.pointId);
   if (stars >= 1) doRate(out.pointId, stars);
   const ptRef = db.collection('points').doc(out.pointId);
   db.runTransaction(function(t) {
@@ -1313,7 +1322,7 @@ function renderMsgs(msgs) {
             roleBadge(m.role, true)+' '+
             esc(m.text)+'<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
     /* голосовые заранее качаем в фон — нажатие откроет их сразу */
-    if (isAudio) prefetchAudio(driveId(m.fileUrl));
+    if (m.fileId && isAudio) prefetchAudio(driveId(m.fileUrl));
   });
   $('chatMsgs').innerHTML = html || '<i>Сообщений пока нет</i>';
   LAST_MSGS = msgs;
@@ -1608,7 +1617,7 @@ function renderRadioMsg(m) {
     (id ? '<span class="replay" title="Прослушать">▶</span>' : '')+
     '<span class="when">'+fmtDT(m.time)+'</span>';
   if (id) {
-    /* запись сразу качается в фон — ▶ сработает мгновенно */
+    /* запись сразу качается в фон — ▶ на неё сработает мгновенно */
     prefetchAudio(id);
     row.onclick = function() {
       stopCurrentRadio();
@@ -2354,21 +2363,9 @@ function boot() {
       '<div class="err">❌ Ошибка базы: '+esc(err && err.message ? err.message : String(err))+
       '<br>Проверьте, что правила Firestore разрешают чтение и запись.</div>';
   });
-  /* мои события */
-  function loadMine() {
-    const u = getUser();
-    if (!u.name) { MINE = []; renderPoints(); return; }
-    db.collection('events').where('user','==',u.name).limit(50).get().then(function(snap) {
-      MINE = [];
-      snap.forEach(function(d) {
-        const e = d.data();
-        if (!e.outAt) { e.id = d.id; MINE.push(e); }
-      });
-      renderPoints();
-    });
-  }
-  loadMine();
-  setInterval(loadMine, 30000);
+  /* мои события: открытые — кнопка «Убыл», завершённые — право оценки */
+  loadMyEvents();
+  setInterval(loadMyEvents, 30000);
   initReg();
   refreshUsers();
 }
