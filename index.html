@@ -2030,9 +2030,15 @@ function watchMe() {
 }
 
 /* ---------- Админ ---------- */
-var ADM_FILTER = 'all';
 function updateAdminBtn() {
-  $('btnAdmin').style.display = isAdmin() ? 'inline-block' : 'none';
+  var on = isAdmin();
+  $('btnAdmin').style.display = on ? 'inline-block' : 'none';
+  var sp = document.getElementById('snowPanel');
+  if (sp) {
+    sp.style.display = on ? 'block' : 'none';
+  } else {
+    setTimeout(updateAdminBtn, 500);
+  }
 }
 function admFilter(f) {
   ADM_FILTER = f;
