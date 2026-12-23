@@ -978,11 +978,6 @@ function renderPoints() {
     const people = (p.people||[]).map(function(x){
       return esc(x.user) + roleBadge(x.role, true);
     }).join(', ');
-    const starsShown = Math.round(p.avgStars || 0);
-    const starsHtml = [1,2,3,4,5].map(function(n){
-      return '<span class="starbtn'+(n<=starsShown?' on':'')+
-             '" onclick="doRate(\''+p.id+'\','+n+')">★</span>';
-    }).join('');
     const avgLabel = p.votes
       ? '<span class="starsval">'+Number(p.avgStars).toFixed(1)+'</span> ('+p.votes+')'
       : '<span class="starsval">—</span>';
@@ -994,8 +989,7 @@ function renderPoints() {
         esc(p.address)+' · '+
         '<span class="hours">'+esc(p.openTime)+'–'+esc(p.closeTime)+'</span>'+
         ' · рамп: '+p.ramps+'</div>'+
-      '<div class="starsrow">Оценка: '+avgLabel+' '+starsHtml+
-        '<span class="hint">оценка — только после визита</span></div>'+
+      '<div class="starsrow">Оценка: '+avgLabel+'</div>'+
       avgMin+
       '<div class="stats">'+
         '<span class="badge" style="background:'+COLORS[p.status]+'">'+STATUS_LABEL[p.status]+'</span>'+
@@ -1305,6 +1299,8 @@ function renderMsgs(msgs) {
       const isVideo = /\.(mp4|mov|avi|3gp|mkv|webm)$/i.test(name) && (m.fileMime||'').indexOf('video')===0;
       if (isAudio) {
         media = '<a class="filelink" href="javascript:void(0)" onclick="playChatAudio('+idx+')">▶ Прослушать голосовое</a>';
+        /* голосовые заранее качаем в фон — нажатие откроет их сразу */
+        prefetchAudio(driveId(m.fileUrl));
       } else if (isImage) {
         media = '<img class="thumbimg" src="'+driveThumb(m.fileUrl)+
                 '" onclick="expandPhoto(this, '+idx+')">';
@@ -1321,8 +1317,6 @@ function renderMsgs(msgs) {
             '<span class="who">'+esc(m.user)+':</span>'+
             roleBadge(m.role, true)+' '+
             esc(m.text)+'<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
-    /* голосовые заранее качаем в фон — нажатие откроет их сразу */
-    if (m.fileId && isAudio) prefetchAudio(driveId(m.fileUrl));
   });
   $('chatMsgs').innerHTML = html || '<i>Сообщений пока нет</i>';
   LAST_MSGS = msgs;
@@ -2426,5 +2420,6 @@ boot();
   };
 })();
 </script>
+
 </body>
 </html>
