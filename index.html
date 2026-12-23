@@ -2377,19 +2377,37 @@ boot();
 </script>
  <style>
   #snowCanvas { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9997; }
+  #snowPanel { position: fixed; right: 10px; top: 46px; z-index: 9999; background: #1c1c1c; border: 1px solid #444; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #ccc; display: none; }
+  #snowPanel button { margin: 0 2px; padding: 2px 10px; border-radius: 6px; border: 1px solid #666; background: #2a2a2a; color: #eee; cursor: pointer; }
 </style>
 <canvas id="snowCanvas"></canvas>
+<div id="snowPanel">❄️ Снег: <b id="snowVal">100</b>
+  <button onclick="changeSnow(-50)">−</button>
+  <button onclick="changeSnow(50)">+</button>
+</div>
 <script>
 (function(){
   var c = document.getElementById('snowCanvas'), ctx = c.getContext('2d');
-  var flakes = [], W, H;
+  var flakes = [], W, H, amount = 100;
   function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
   window.addEventListener('resize', resize); resize();
-  for (var i = 0; i < 100; i++) {
-    flakes.push({ x: Math.random()*W, y: Math.random()*H,
-      r: Math.random()*3 + 1, s: Math.random()*1.2 + 0.5,
-      d: Math.random()*2 - 1 });
+  function buildFlakes(){
+    flakes = [];
+    for (var i = 0; i < amount; i++) {
+      flakes.push({ x: Math.random()*W, y: Math.random()*H,
+        r: Math.random()*3 + 1, s: Math.random()*1.2 + 0.5,
+        d: Math.random()*2 - 1 });
+    }
   }
+  buildFlakes();
+  window.SNOW_AMOUNT = amount;
+  window.setSnow = function(n){
+    amount = Math.max(0, Math.min(500, n));
+    window.SNOW_AMOUNT = amount;
+    buildFlakes();
+    var v = document.getElementById('snowVal');
+    if (v) v.textContent = amount;
+  };
   setInterval(function(){
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -2401,6 +2419,16 @@ boot();
     }
   }, 33);
 })();
+(function(){
+  var ref = db.collection('settings').doc('snow');
+  ref.onSnapshot(function(snap){
+    if (snap.exists && snap.data().amount != null) window.setSnow(snap.data().amount);
+  }, function(){});
+  window.changeSnow = function(delta){
+    ref.set({ amount: Math.max(0, Math.min(500, window.SNOW_AMOUNT + delta)) });
+  };
+})();
 </script>
+
 </body>
 </html>
