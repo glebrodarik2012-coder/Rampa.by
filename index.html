@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Свободная рампа</title>
-<meta name="description" content="Свободная Рампа — сайт для водителей: точки приёмки, очереди на рампах, чаты, рация и кто рядом.">
+<meta name="description" content="Рампа — сайт для водителей: точки приёмки, очереди на рампах, чаты, рация и кто рядом. Смолевичи, Минская область.">
 <meta name="keywords" content="Свободная рампа, монитор очередей, точки приёмки, приёмка, водители,">
  <style>
   * { box-sizing: border-box; }
@@ -47,6 +47,7 @@
   .rstar.on { color: #f1c40f; }
   .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; color: #fff; font-size: 12px; margin-right: 6px; }
   .badge-drv { background: #2980b9; }
+  .badge-rec { background: #27ae60; }
   .badge-mini { padding: 1px 7px; font-size: 10px; margin-left: 4px; }
   .btn { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; margin-right: 8px; margin-top: 4px; }
   .btn[disabled] { opacity: .6; cursor: default; }
@@ -303,6 +304,15 @@
       <input id="regName" placeholder="Как вас будут видеть другие">
       <label>Номер телефона *</label>
       <input id="regPhone" type="tel" placeholder="+375 29 123-45-67">
+      <label>Кто вы</label>
+      <select id="regRole" onchange="toggleRegRole()">
+        <option value="driver" selected>Водитель</option>
+        <option value="receiver">Приёмщик (нужен код)</option>
+      </select>
+      <div id="regCodeWrap" style="display:none;">
+        <label>Код приёмщика *</label>
+        <input id="regCode" placeholder="Введите код, который дал администратор">
+      </div>
       <div class="addErr" id="regErr"></div>
       <button class="btn btn-add" onclick="doRegister()">Зарегистрироваться</button>
     </div>
@@ -558,6 +568,8 @@ var SERVE_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0nkdng
 /* Имена администраторов. Чтобы дать админку ещё кому-то —
    допишите имя через запятую: ['Матвей Родак', 'Вася'] */
 var ADMIN_NAMES = ['Матвей Родак'];
+/* Код роли «Приёмщик». Сменить — поменять строку ниже */
+var RECEIVER_CODE = '280812';
 /* ═════════════════════════════════════════ */
 
 var CONFIG_OK = fbConfig.apiKey.indexOf('ВСТАВЬ') === -1 &&
@@ -690,20 +702,29 @@ function loadAudioBlob(id, cb) {
     .catch(function(err){ cb(null, String(err)); });
 }
 
-/* ---------- Регистрация: имя + телефон ---------- */
+/* ---------- Регистрация: имя + телефон + роль ---------- */
 function showReg() { $('regModal').style.display = 'flex'; $('regErr').textContent = ''; }
 function initReg() {
   const nm = localStorage.getItem('mq_name');
   if (!nm) { showReg(); return; }
   USER_PHONE = localStorage.getItem('mq_phone') || '';
+  USER_ROLE = localStorage.getItem('mq_role') || 'driver';
   if (!USER_PHONE) tryRestore(function(found){ if (!found) showReg(); });
+}
+function toggleRegRole() {
+  $('regCodeWrap').style.display = $('regRole').value === 'receiver' ? 'block' : 'none';
 }
 function doRegister() {
   const name = $('regName').value.trim();
   const phone = digits($('regPhone').value);
+  const role = $('regRole').value;
   if (name.length < 2) { $('regErr').textContent = 'Введите имя (минимум 2 буквы)'; return; }
   if (phone.length < 9) {
     $('regErr').textContent = 'Введите настоящий номер телефона, например +375 29 123-45-67';
+    return;
+  }
+  if (role === 'receiver' && $('regCode').value.trim() !== RECEIVER_CODE) {
+    $('regErr').textContent = 'Неверный код приёмщика. Попросите код у администратора.';
     return;
   }
   $('regErr').textContent = 'Проверяем...';
@@ -714,11 +735,13 @@ function doRegister() {
       $('regErr').textContent = 'Имя «' + name + '» уже занято другим номером. Выберите другое имя.';
       return;
     }
-    const data = { name: name, role: 'driver', phone: phone, ts: nowMs() };
+    const data = { name: name, role: role, phone: phone, ts: nowMs() };
     db.collection('users').doc(phone).set(data, { merge: true }).then(function() {
       localStorage.setItem('mq_name', name);
       localStorage.setItem('mq_phone', phone);
+      localStorage.setItem('mq_role', role);
       USER_PHONE = phone;
+      USER_ROLE = role;
       $('name').value = name;
       $('regModal').style.display = 'none';
       updateAuthUi();
@@ -729,11 +752,12 @@ function doRegister() {
 }
 
 /* ---------- Имя в шапке: редактируется на месте ---------- */
-var USER_PHONE = '';
+var USER_PHONE = '', USER_ROLE = 'driver';
 function loadUser() {
   const nm = localStorage.getItem('mq_name');
   if (nm) $('name').value = nm;
   USER_PHONE = localStorage.getItem('mq_phone') || '';
+  USER_ROLE = localStorage.getItem('mq_role') || 'driver';
 }
 function updateAuthUi() {
   updateSavedHint();
@@ -743,7 +767,9 @@ function updateSavedHint() {
   const cur = $('name').value.trim();
   const saved = localStorage.getItem('mq_name') || '';
   if (cur && cur === saved) {
-    $('savedHint').textContent = '✓ вы ' + saved + ', профиль сохранён';
+    $('savedHint').textContent = USER_ROLE === 'receiver'
+      ? '✓ вы ' + saved + ' · роль: приёмщик'
+      : '✓ вы ' + saved + ', профиль сохранён';
   } else if (!saved) {
     $('savedHint').textContent = 'введите имя — оно запомнится';
   }
@@ -802,11 +828,13 @@ function saveNameEdit() {
 
 function getUser() {
   return { name: localStorage.getItem('mq_name') || $('name').value.trim(),
-           role: 'driver', phone: USER_PHONE };
+           role: USER_ROLE || 'driver', phone: USER_PHONE };
 }
 function isAdmin() { return ADMIN_NAMES.indexOf(getUser().name) >= 0; }
 
 function roleBadge(role, mini) {
+  if (role === 'receiver')
+    return '<span class="badge badge-rec' + (mini ? ' badge-mini' : '') + '">Приёмщик</span>';
   return '<span class="badge badge-drv' + (mini ? ' badge-mini' : '') + '">Водитель</span>';
 }
 
@@ -819,7 +847,9 @@ function tryRestore(cb) {
       const u = snap.docs[0].data();
       const ph = digits(u.phone);
       localStorage.setItem('mq_phone', ph);
+      localStorage.setItem('mq_role', u.role || 'driver');
       USER_PHONE = ph;
+      USER_ROLE = u.role || 'driver';
       updateAuthUi();
       watchMe();
       refreshUsers();
@@ -2012,6 +2042,11 @@ function watchMe() {
   meUnsub = db.collection('users').doc(USER_PHONE).onSnapshot(function(snap) {
     const res = snap.data();
     if (!res) return;
+    if (res.role && res.role !== USER_ROLE) {
+      USER_ROLE = res.role;
+      localStorage.setItem('mq_role', res.role);
+      updateSavedHint();
+    }
     const active = function(t, until){ return t ? (until === 0 || until > nowMs()) : false; };
     if (res.banned && (res.banUntil === 0 || res.banUntil > nowMs())) {
       showBanScreen(res.banReason, res.banUntil);
@@ -2091,6 +2126,7 @@ function renderAdmUsers() {
   if (!items.length) { $('admUsers').innerHTML = '<i>В этой категории никого нет</i>'; return; }
   $('admUsers').innerHTML = items.map(function(u) {
     const sub = [];
+    if (u.role === 'receiver') sub.push('приёмщик');
     if (activeBan(u.banned, u.banUntil)) {
       sub.push('🚫 полностью' + (u.banUntil ? ' · до '+fmtDT(u.banUntil) : ' · навсегда'));
       if (u.banReason) sub.push('«'+esc(u.banReason)+'»');
