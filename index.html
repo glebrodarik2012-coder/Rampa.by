@@ -11,8 +11,20 @@
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
   header { background: #2c3e50; color: #fff; padding: 10px 12px; font-size: 18px; font-weight: bold;
-           display: flex; align-items: center; gap: 8px; }
-  header .ttl { flex: 1; }
+           display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  header .ttl { flex: 0 0 auto; white-space: nowrap; }
+  header .hname input { padding: 6px 8px; border: 1px solid #4a6076; border-radius: 6px;
+                        font-size: 14px; width: 150px; }
+  header .saved { font-size: 11px; color: #a9d5b5; font-weight: normal; }
+  header .hfilters { display: flex; gap: 6px; align-items: center; flex: 1 1 auto;
+                     justify-content: center; flex-wrap: wrap; }
+  header .hfilters label { font-size: 12px; color: #cfd8e0; font-weight: normal; }
+  header select { padding: 7px; border: 1px solid #ccc; border-radius: 6px;
+                  font-size: 13px; max-width: 170px; }
+  #snowPanel { display: none; align-items: center; gap: 4px;
+               font-size: 13px; font-weight: normal; white-space: nowrap; }
+  #snowPanel button { margin: 0 1px; padding: 2px 9px; border-radius: 6px;
+                      border: 1px solid #666; background: #2a2a2a; color: #eee; cursor: pointer; }
   .btn-idea { background: #f39c12; color: #fff; border: none; border-radius: 6px;
               padding: 6px 12px; cursor: pointer; font-size: 14px; flex-shrink: 0; }
   .btn-radio { background: #e74c3c; color: #fff; border: none; border-radius: 6px;
@@ -24,11 +36,14 @@
   .topbar label { font-size: 13px; color: #555; }
   .topbar .saved { font-size: 11px; color: #27ae60; }
   .toolbar { padding: 10px 16px 0; max-width: 720px; }
-  .searchrow { padding: 10px 16px 0; max-width: 720px; }
-  #searchBox { width: 100%; padding: 11px 14px; border: 1px solid #cfd8e0; border-radius: 10px;
+  .searchrow { padding: 10px 16px; max-width: 1400px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  #searchBox { flex: 1; min-width: 220px; padding: 11px 14px; border: 1px solid #cfd8e0; border-radius: 10px;
                font-size: 15px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
   #searchBox:focus { outline: none; border-color: #3498db; }
-  #points { padding: 8px 16px; display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+  #points { padding: 8px 16px 24px; display: grid; grid-template-columns: 1fr; gap: 10px; max-width: 1400px; margin: 0 auto; align-items: start; }
+  #points .err { grid-column: 1 / -1; }
+  @media (min-width: 1100px) { #points { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 700px) and (max-width: 1099px) { #points { grid-template-columns: repeat(2, 1fr); } }
   .card { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .card h3 { margin: 0 0 4px; }
   .card .addr { color: #777; font-size: 13px; margin-bottom: 8px; }
@@ -59,8 +74,8 @@
   .btn-add { background: #16a085; color: #fff; }
   .btn-fs  { background: #34495e; color: #fff; margin: 0 0 8px; }
   .btn-call { background: #16a085; color: #fff; text-decoration: none; display: inline-block; }
-  #map { height: 420px; border-radius: 10px; }
-  .mapwrap { padding: 0 16px 16px; max-width: 720px; }
+  #map { height: 62vh; min-height: 380px; border-radius: 10px; }
+  .mapwrap { padding: 8px 16px 4px; max-width: 1400px; margin: 0 auto; }
   #map.fullscreen { position: fixed; inset: 0; z-index: 9998; height: 100%;
                     width: 100%; margin: 0; border-radius: 0; }
   .mapwrap.fullscreen { position: fixed; inset: 0; z-index: 9998; background: #fff;
@@ -240,41 +255,39 @@
 <body>
 <header>
   <span class="ttl">🚚 Свободная рампа</span>
+  <span class="hname"><input id="name" placeholder="Ваше имя" size="10" title="Нажмите, чтобы изменить имя"></span>
+  <span class="saved" id="savedHint"></span>
+  <span class="hfilters">
+    <label>Страна:</label>
+    <select id="countrySel" onchange="onCountryFilter()"><option value="">Все страны</option></select>
+    <label>Область:</label>
+    <select id="oblastSel" onchange="fillCities()"><option value="">Все области</option></select>
+    <label>Город:</label>
+    <select id="citySel" onchange="applyFilter()"><option value="">Все города</option></select>
+  </span>
   <button class="btn-radio" onclick="openRadio()">📻 Рация</button>
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d" onclick="openAdmin()">🛡</button>
+  <span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">100</b>
+    <button onclick="changeSnow(-50)">−</button>
+    <button onclick="changeSnow(50)">+</button>
+  </span>
 </header>
-<div class="topbar">
-  <span><input id="name" placeholder="Ваше имя" size="10" title="Нажмите, чтобы изменить имя"></span>
-  <span class="saved" id="savedHint"></span>
-  <span><label>Страна:</label>
-    <select id="countrySel" onchange="onCountryFilter()"><option value="">Все страны</option></select>
-  </span>
-  <span><label>Область:</label>
-    <select id="oblastSel" onchange="fillCities()"><option value="">Все области</option></select>
-  </span>
-  <span><label>Город:</label>
-    <select id="citySel" onchange="applyFilter()"><option value="">Все города</option></select>
-  </span>
-</div>
-
-<!-- Строка поиска точек: фильтрует список и карту на лету -->
-<div class="searchrow">
-  <input id="searchBox" placeholder="🔍 Поиск точек: название, город, адрес..."
-         oninput="applyFilter()">
-</div>
-
-<div class="toolbar">
-  <button class="btn btn-add" onclick="openAdd()">➕ Добавить точку</button>
-</div>
-
-<div id="points"></div>
 
 <div class="mapwrap" id="mapwrap">
   <button class="btn btn-fs" id="fsBtn" onclick="toggleMap()">⛶ На весь экран</button>
   <div id="map"></div>
 </div>
+
+<!-- Строка поиска точек и кнопка добавления: над списком точек -->
+<div class="searchrow">
+  <input id="searchBox" placeholder="🔍 Поиск точек: название, город, адрес..."
+         oninput="applyFilter()">
+  <button class="btn btn-add" onclick="openAdd()" style="flex-shrink:0;margin:0;">➕ Добавить точку</button>
+</div>
+
+<div id="points"></div>
 
 <!-- Экран бана -->
 <div id="banModal" class="modal" style="background:#2c3e50; z-index:10001;">
@@ -2226,11 +2239,10 @@ function updateAdminBtn() {
   var on = isAdmin();
   $('btnAdmin').style.display = on ? 'inline-block' : 'none';
   var sp = document.getElementById('snowPanel');
-  if (sp) {
-    sp.style.display = on ? 'block' : 'none';
-  } else {
-    setTimeout(updateAdminBtn, 500);
-  }
+  if (sp) sp.style.display = on ? 'inline-flex' : 'none';
+  var sc = document.getElementById('snowCanvas');
+  if (sc) sc.style.display = on ? 'block' : 'none';
+  if (!sp || !sc) setTimeout(updateAdminBtn, 500);
 }
 function admFilter(f) {
   ADM_FILTER = f;
@@ -2559,19 +2571,12 @@ boot();
 </script>
 <style>
   #snowCanvas { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9997; }
-  #snowPanel { position: fixed; right: 10px; top: 46px; z-index: 9999; background: #1c1c1c; border: 1px solid #444; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #ccc; }
-  #snowPanel button { margin: 0 2px; padding: 2px 10px; border-radius: 6px; border: 1px solid #666; background: #2a2a2a; color: #eee; cursor: pointer; }
 </style>
-<canvas id="snowCanvas"></canvas>
-<div id="snowPanel">❄️ Снег: <b id="snowVal">100</b>
-  <button onclick="changeSnow(-50)">−</button>
-  <button onclick="changeSnow(50)">+</button>
-</div>
+<canvas id="snowCanvas" style="display:none"></canvas>
 <script>
 (function(){
   var c = document.getElementById('snowCanvas'), ctx = c.getContext('2d');
    document.body.appendChild(c);
-  document.body.appendChild(document.getElementById('snowPanel'));
   var flakes = [], W, H, amount = 100;
   function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
   window.addEventListener('resize', resize); resize();
