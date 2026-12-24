@@ -2557,8 +2557,9 @@ function boot() {
 $('radioRadius').addEventListener('change', markMeOnline);
 boot();
 </script>
- <style>
-#snowCanvas { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9997;filter: drop-shadow(0 0 1.5px rgba(30,60,130,1)) drop-shadow(0 0 1.5px rgba(30,60,130,1));
+<style>
+  #snowCanvas { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9997; }
+  #snowPanel { position: fixed; right: 10px; top: 46px; z-index: 9999; background: #1c1c1c; border: 1px solid #444; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #ccc; }
   #snowPanel button { margin: 0 2px; padding: 2px 10px; border-radius: 6px; border: 1px solid #666; background: #2a2a2a; color: #eee; cursor: pointer; }
 </style>
 <canvas id="snowCanvas"></canvas>
@@ -2589,9 +2590,11 @@ boot();
     var v = document.getElementById('snowVal');
     if (v) v.textContent = amount;
   };
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.shadowColor = 'rgba(50,80,160,0.9)';
+  ctx.shadowBlur = 3;
   setInterval(function(){
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
       f.y += f.s; f.x += Math.sin(f.y/30)*f.d*0.3;
@@ -2610,6 +2613,5 @@ boot();
   };
 })();
 </script>
-
 </body>
 </html>
