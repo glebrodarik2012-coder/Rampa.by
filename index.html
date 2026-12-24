@@ -10,7 +10,7 @@
  <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
-  header { background: #2c3e50; color: #fff; padding: 10px 12px; font-size: 18px; font-weight: bold;
+  header { background: #2c3e50; color: #fff; padding: 10px 12px 44px; font-size: 18px; font-weight: bold;
            display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   header .ttl { flex: 0 0 auto; white-space: nowrap; }
   header .hname input { padding: 6px 8px; border: 1px solid #4a6076; border-radius: 6px;
@@ -193,23 +193,19 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 </head>
  <style>
-  header { position: relative; padding-bottom: 64px; }
-  .garland { position: absolute; top: 0; left: 0; width: 100%; height: 100px; z-index: 9998; pointer-events: none; }
-  .garland svg { display: block; width: 100%; height: 100%; }
+  .garland { position: absolute; top: 46px; left: 0; width: 100%; z-index: 9998; pointer-events: none; }
+  .garland svg { display: block; width: 100%; height: 52px; }
   @keyframes flicker { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
-  @media (max-width: 900px) {
-    header { padding-bottom: 46px; }
-    .garland { height: 42px; }
-  }
+  @media (max-width: 700px) { .garland { display: none; } header { padding-bottom: 10px; } }
 </style>
 <div class="garland" id="garland"></div>
 <script>
 (function(){
   var NS = 'http://www.w3.org/2000/svg';
   var svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 1200 100');
+  svg.setAttribute('viewBox', '0 0 1200 70');
   svg.setAttribute('preserveAspectRatio', 'none');
-  var swags = 4, W = 1200, sw = W / swags, depth = 72;
+  var swags = 4, W = 1200, sw = W / swags, depth = 34;
   var d = 'M0,0';
   for (var i = 0; i < swags; i++) {
     d += ' C' + (i*sw + sw/3) + ',' + depth + ' ' + (i*sw + 2*sw/3) + ',' + depth + ' ' + ((i+1)*sw) + ',0';
@@ -235,19 +231,19 @@
       var g = document.createElementNS(NS, 'g');
       var stem = document.createElementNS(NS, 'line');
       stem.setAttribute('x1', p.x); stem.setAttribute('y1', p.y);
-      stem.setAttribute('x2', p.x); stem.setAttribute('y2', p.y + 10);
-      stem.setAttribute('stroke', '#333'); stem.setAttribute('stroke-width', '2.5');
+      stem.setAttribute('x2', p.x); stem.setAttribute('y2', p.y + 7);
+      stem.setAttribute('stroke', '#333'); stem.setAttribute('stroke-width', '1.5');
       g.appendChild(stem);
       var cap = document.createElementNS(NS, 'rect');
-      cap.setAttribute('x', p.x - 4); cap.setAttribute('y', p.y + 10);
-      cap.setAttribute('width', 8); cap.setAttribute('height', 6);
-      cap.setAttribute('rx', 1.5); cap.setAttribute('fill', '#2f2f2f');
+      cap.setAttribute('x', p.x - 2.5); cap.setAttribute('y', p.y + 7);
+      cap.setAttribute('width', 5); cap.setAttribute('height', 4);
+      cap.setAttribute('rx', 1); cap.setAttribute('fill', '#2f2f2f');
       g.appendChild(cap);
       var bulb = document.createElementNS(NS, 'ellipse');
-      bulb.setAttribute('cx', p.x); bulb.setAttribute('cy', p.y + 24);
-      bulb.setAttribute('rx', 7.5); bulb.setAttribute('ry', 10.5);
+      bulb.setAttribute('cx', p.x); bulb.setAttribute('cy', p.y + 15);
+      bulb.setAttribute('rx', 4.5); bulb.setAttribute('ry', 6.5);
       bulb.setAttribute('fill', col);
-      bulb.style.filter = 'drop-shadow(0 0 8px ' + col + ')';
+      bulb.style.filter = 'drop-shadow(0 0 5px ' + col + ')';
       bulb.style.animation = 'flicker 2.2s infinite';
       bulb.style.animationDelay = (Math.random() * 2).toFixed(2) + 's';
       g.appendChild(bulb);
