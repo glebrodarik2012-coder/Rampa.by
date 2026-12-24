@@ -2570,6 +2570,8 @@ boot();
 <script>
 (function(){
   var c = document.getElementById('snowCanvas'), ctx = c.getContext('2d');
+   document.body.appendChild(c);
+  document.body.appendChild(document.getElementById('snowPanel'));
   var flakes = [], W, H, amount = 100;
   function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
   window.addEventListener('resize', resize); resize();
