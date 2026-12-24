@@ -2597,6 +2597,9 @@ boot();
   ctx.shadowBlur = 3;
   setInterval(function(){
     ctx.clearRect(0, 0, W, H);
+       ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.shadowColor = 'rgba(50,80,160,0.9)';
+    ctx.shadowBlur = 3;
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
       f.y += f.s; f.x += Math.sin(f.y/30)*f.d*0.3;
