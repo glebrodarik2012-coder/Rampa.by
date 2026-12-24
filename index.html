@@ -10,8 +10,9 @@
  <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
-  header { background: #2c3e50; color: #fff; padding: 54px 12px 10px; font-size: 18px; font-weight: bold;
-           display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  header { background: #2c3e50; color: #fff; padding: 10px 12px; font-size: 18px; font-weight: bold;
+           display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+           position: relative; z-index: 30; }
   header .ttl { flex: 0 0 auto; white-space: nowrap; }
   header .hname input { padding: 6px 8px; border: 1px solid #4a6076; border-radius: 6px;
                         font-size: 14px; width: 150px; }
@@ -72,7 +73,7 @@
   .btn-cam { background: #8e44ad; color: #fff; padding: 8px 10px; }
   .btn-vid { background: #d35400; color: #fff; padding: 8px 10px; }
   .btn-add { background: #16a085; color: #fff; }
-  .btn-fs  { background: #34495e; color: #fff; margin: 0 0 8px; }
+  .btn-fs  { background: #34495e; color: #fff; margin: 0 0 8px; position: relative; z-index: 20; }
   .btn-call { background: #16a085; color: #fff; text-decoration: none; display: inline-block; }
   #map { height: 62vh; min-height: 380px; border-radius: 10px; }
   .mapwrap { padding: 8px 16px 4px; max-width: 1400px; margin: 0 auto; }
@@ -193,63 +194,74 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 </head>
  <style>
-  .garland { position: absolute; top: 0; left: 0; width: 100%; z-index: 9998; pointer-events: none; }
-  .garland svg { display: block; width: 100%; height: 96px; }
+  .garland { position: absolute; top: 0; left: 0; width: 100%; z-index: 10; pointer-events: none; }
+  .garland svg { display: block; }
   @keyframes flicker { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
 </style>
 <div class="garland" id="garland"></div>
 <script>
 (function(){
   var NS = 'http://www.w3.org/2000/svg';
-  var svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 1200 108');
-  svg.setAttribute('preserveAspectRatio', 'none');
-  var swags = 4, W = 1200, sw = W / swags, depth = 72;
-  var d = 'M0,0';
-  for (var i = 0; i < swags; i++) {
-    d += ' C' + (i*sw + sw/3) + ',' + depth + ' ' + (i*sw + 2*sw/3) + ',' + depth + ' ' + ((i+1)*sw) + ',0';
-  }
-  var wire = document.createElementNS(NS, 'path');
-  wire.setAttribute('d', d);
-  wire.setAttribute('stroke', '#4a3b28');
-  wire.setAttribute('stroke-width', '2.5');
-  wire.setAttribute('fill', 'none');
-  svg.appendChild(wire);
+  var host = document.getElementById('garland');
   var colors = ['#ff4d4d','#ffd24d','#4dff88','#4dd2ff','#b04dff','#ff4d94'];
+  var H = 118, depth = 82;              /* высота гирлянды и глубина провиса в пикселях */
   var ci = 0;
-  function pointOn(t, s) {
+  function pointOn(t, s, sw) {
     var P0 = {x: s*sw, y: 0}, P1 = {x: s*sw + sw/3, y: depth},
         P2 = {x: s*sw + 2*sw/3, y: depth}, P3 = {x: (s+1)*sw, y: 0};
     var u = 1 - t;
     return { x: u*u*u*P0.x + 3*u*u*t*P1.x + 3*u*t*t*P2.x + t*t*t*P3.x,
              y: u*u*u*P0.y + 3*u*u*t*P1.y + 3*u*t*t*P2.y + t*t*t*P3.y };
   }
-  for (var s = 0; s < swags; s++) {
-    [0.2, 0.5, 0.8].forEach(function(t) {
-      var p = pointOn(t, s), col = colors[ci++ % colors.length];
-      var g = document.createElementNS(NS, 'g');
-      var stem = document.createElementNS(NS, 'line');
-      stem.setAttribute('x1', p.x); stem.setAttribute('y1', p.y);
-      stem.setAttribute('x2', p.x); stem.setAttribute('y2', p.y + 10);
-      stem.setAttribute('stroke', '#333'); stem.setAttribute('stroke-width', '1.5');
-      g.appendChild(stem);
-      var cap = document.createElementNS(NS, 'rect');
-      cap.setAttribute('x', p.x - 3.5); cap.setAttribute('y', p.y + 10);
-      cap.setAttribute('width', 7); cap.setAttribute('height', 5);
-      cap.setAttribute('rx', 1); cap.setAttribute('fill', '#2f2f2f');
-      g.appendChild(cap);
-      var bulb = document.createElementNS(NS, 'ellipse');
-      bulb.setAttribute('cx', p.x); bulb.setAttribute('cy', p.y + 21);
-      bulb.setAttribute('rx', 6.5); bulb.setAttribute('ry', 10);
-      bulb.setAttribute('fill', col);
-      bulb.style.filter = 'drop-shadow(0 0 5px ' + col + ')';
-      bulb.style.animation = 'flicker 2.2s infinite';
-      bulb.style.animationDelay = (Math.random() * 2).toFixed(2) + 's';
-      g.appendChild(bulb);
-      svg.appendChild(g);
-    });
+  function draw(){
+    host.innerHTML = '';
+    ci = 0;
+    var W = window.innerWidth;
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', H);
+    var swags = Math.max(3, Math.round(W / 380));
+    var sw = W / swags;
+    var d = 'M0,0';
+    for (var i = 0; i < swags; i++) {
+      d += ' C' + (i*sw + sw/3) + ',' + depth + ' ' + (i*sw + 2*sw/3) + ',' + depth + ' ' + ((i+1)*sw) + ',0';
+    }
+    var wire = document.createElementNS(NS, 'path');
+    wire.setAttribute('d', d);
+    wire.setAttribute('stroke', '#4a3b28');
+    wire.setAttribute('stroke-width', '3');
+    wire.setAttribute('fill', 'none');
+    svg.appendChild(wire);
+    for (var s = 0; s < swags; s++) {
+      [0.22, 0.5, 0.78].forEach(function(t) {
+        var p = pointOn(t, s, sw), col = colors[ci++ % colors.length];
+        var g = document.createElementNS(NS, 'g');
+        var stem = document.createElementNS(NS, 'line');
+        stem.setAttribute('x1', p.x); stem.setAttribute('y1', p.y);
+        stem.setAttribute('x2', p.x); stem.setAttribute('y2', p.y + 9);
+        stem.setAttribute('stroke', '#333'); stem.setAttribute('stroke-width', '2');
+        g.appendChild(stem);
+        var cap = document.createElementNS(NS, 'rect');
+        cap.setAttribute('x', p.x - 3.5); cap.setAttribute('y', p.y + 9);
+        cap.setAttribute('width', 7); cap.setAttribute('height', 6);
+        cap.setAttribute('rx', 1.5); cap.setAttribute('fill', '#2f2f2f');
+        g.appendChild(cap);
+        var bulb = document.createElementNS(NS, 'ellipse');
+        bulb.setAttribute('cx', p.x); bulb.setAttribute('cy', p.y + 22);
+        bulb.setAttribute('rx', 6.5); bulb.setAttribute('ry', 9);
+        bulb.setAttribute('fill', col);
+        bulb.style.filter = 'drop-shadow(0 0 8px ' + col + ')';
+        bulb.style.animation = 'flicker 2.2s infinite';
+        bulb.style.animationDelay = (Math.random() * 2).toFixed(2) + 's';
+        g.appendChild(bulb);
+        svg.appendChild(g);
+      });
+    }
+    host.appendChild(svg);
   }
-  document.getElementById('garland').appendChild(svg);
+  draw();
+  var rt;
+  window.addEventListener('resize', function(){ clearTimeout(rt); rt = setTimeout(draw, 150); });
 })();
 </script>
 <body>
