@@ -1146,6 +1146,7 @@ function renderPoints() {
         ? '<button class="btn btn-out" onclick="doCheckOut(\''+p.id+'\')">Убыл</button>'
         : '<button class="btn btn-in" onclick="doCheckIn(\''+p.id+'\')">Прибыл</button>')+
       '<button class="btn btn-chat" onclick="openChatById(\''+p.id+'\')">Чат</button>'+
+     (isAdmin() ? '<button class="btn btn-chat" style="background:#e74c3c" onclick="deletePoint(\''+p.id+'\')">✕</button>' : '')+
     '</div>';
   }).join('');
 }
@@ -1198,6 +1199,16 @@ function doCheckIn(pointId) {
 function setCars(n) { CARS_VAL = Math.max(1, Math.min(20, n)); $('carsVal').textContent = CARS_VAL; }
 function carsPlus(){ setCars(CARS_VAL+1); }
 function carsMinus(){ setCars(CARS_VAL-1); }
+function deletePoint(id) {
+  if (!isAdmin()) return;
+  const p = DATA.find(function(x){ return x.id === id; });
+  const nm = p ? (p.name || 'точку') : 'эту точку';
+  if (!confirm('Удалить «' + nm + '»? Точку восстановить нельзя.')) return;
+  db.collection('points').doc(id).delete().then(function() {
+    DATA = DATA.filter(function(x){ return x.id !== id; });
+    renderPoints(); renderMap(); fillCountries();
+  }).catch(function(err){ alert('Ошибка удаления: ' + err); });
+}
 function closeCars(){ $('carsModal').style.display='none'; }
 
 function calcStatus(onRamp, ramps) {
