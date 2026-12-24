@@ -402,19 +402,9 @@
         <div><label>Закрытие</label><input id="pClose" placeholder="23:59"></div>
         <div><label>Рампы</label><input id="pRamps" type="number" min="1" value="1"></div>
       </div>
-      <label>Координаты</label>
-      <div class="row2">
-        <div><input id="pLat" placeholder="широта"></div>
-        <div><input id="pLng" placeholder="долгота"></div>
-      </div>
-      <button class="btn btn-fs" style="margin-top:10px;" onclick="pickOnMap()">🗺 Указать на карте</button>
+         <input type="hidden" id="pLat"><input type="hidden" id="pLng">
+      <button class="btn btn-fs" style="margin-top:10px;" onclick="pickOnMap()">🗺 Уточнить на карте (если адрес не нашёлся)</button>
       <span id="geoHint" style="font-size:12px;color:#777"></span>
-      <div class="addErr" id="addErr"></div>
-      <button class="btn btn-add" onclick="submitPoint()">Добавить точку</button>
-      <button class="btn" onclick="closeAdd()">Закрыть</button>
-    </div>
-  </div>
-</div>
 
 <!-- Сколько машин -->
 <div id="carsModal" class="modal">
@@ -1372,10 +1362,42 @@ function submitPoint() {
     lat: parseFloat($('pLat').value.trim().replace(',', '.')),
     lng: parseFloat($('pLng').value.trim().replace(',', '.'))
   };
-  if (!data.name || !data.city || !data.address || isNaN(data.lat) || isNaN(data.lng)) {
-    $('addErr').textContent = 'Заполните название, город, адрес и координаты (кнопка «Указать на карте»)';
+   if (!data.name || !data.city || !data.address) {
+    $('addErr').textContent = 'Заполните название, область, город и адрес';
     return;
   }
+  if (isNaN(data.lat) || isNaN(data.lng)) {
+    $('addErr').textContent = '🔍 Ищем адрес на карте...';
+    geocodeAddress(data);
+    return;
+  }
+  savePointData(data);
+}
+
+/* автопоиск координат по адресу через OpenStreetMap */
+function geocodeAddress(data) {
+  const q = [data.country, data.oblast, data.city, data.address]
+    .filter(Boolean).join(', ');
+  fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' +
+        encodeURIComponent(q))
+    .then(function(r){ return r.json(); })
+    .then(function(arr) {
+      if (!arr || !arr.length) {
+        $('addErr').textContent = 'Адрес не нашёлся на карте. Уточните написание или нажмите «Уточнить на карте».';
+        return;
+      }
+      data.lat = parseFloat(arr[0].lat);
+      data.lng = parseFloat(arr[0].lon);
+      $('addErr').textContent = '';
+      $('geoHint').textContent = ' — адрес найден: ' + arr[0].display_name;
+      savePointData(data);
+    })
+    .catch(function() {
+      $('addErr').textContent = 'Не удалось найти адрес. Попробуйте ещё раз или нажмите «Уточнить на карте».';
+    });
+}
+
+function savePointData(data) {
   data.cars = 0; data.onRamp = 0; data.queue = 0;
   data.freeRamps = data.ramps; data.status = 'free';
   data.people = []; data.avgStars = 0; data.votes = 0; data.avgMin = 0; data.cntCars = 0;
