@@ -2255,7 +2255,7 @@ function admFilter(f) {
 }
 function openAdmin() {
   var m = document.getElementById('admModal');
-  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=30'); return; }
+  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=33'); return; }
   if ($('admErr')) $('admErr').textContent = '';
   if ($('admName')) $('admName').value = '';
   if ($('admReason')) $('admReason').value = '';
@@ -2826,7 +2826,7 @@ boot();
     }
   }
 
-  /* 2. Снег поверх всей страницы */
+  /* 2. Снег поверх всей страницы — подчиняется настройке админа */
   var c = document.createElement('canvas');
   c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:850;';
   document.body.appendChild(c);
@@ -2834,26 +2834,40 @@ boot();
   function resize(){ c.width = innerWidth; c.height = innerHeight; }
   resize();
   addEventListener('resize', resize);
+  /* стартовое значение: сначала сохранённое в браузере, потом настройка из базы */
+  var savedSnow = parseInt(localStorage.getItem('rampaSnow'), 10);
+  if (isNaN(savedSnow)) savedSnow = (window.SNOW_AMOUNT != null) ? window.SNOW_AMOUNT : 60;
+  window.SNOW_AMOUNT = savedSnow;
   var flakes = [];
-  for (var i = 0; i < 60; i++)
-    flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
-                  r: 1 + Math.random() * 2.5, v: 0.5 + Math.random() * 1.5,
-                  w: Math.random() * 2 - 1 });
+  function buildFlakes(){
+    flakes = [];
+    for (var i = 0; i < Math.max(0, Math.min(500, window.SNOW_AMOUNT || 0)); i++)
+      flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+                    r: 1 + Math.random() * 2.5, v: 0.5 + Math.random() * 1.5,
+                    w: Math.random() * 2 - 1 });
+  }
+  buildFlakes();
   (function tick(){
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    flakes.forEach(function(f){
-      f.y += f.v; f.x += f.w;
-      if (f.y > c.height) { f.y = -5; f.x = Math.random() * c.width; }
-      if (f.x > c.width) f.x = 0;
-      if (f.x < 0) f.x = c.width;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, 6.28);
-      ctx.fill();
-    });
+    if ((window.SNOW_AMOUNT || 0) > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      flakes.forEach(function(f){
+        f.y += f.v; f.x += f.w;
+        if (f.y > c.height) { f.y = -5; f.x = Math.random() * c.width; }
+        if (f.x > c.width) f.x = 0;
+        if (f.x < 0) f.x = c.width;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, 6.28);
+        ctx.fill();
+      });
+    }
     requestAnimationFrame(tick);
   })();
-})();
-</script>
+  /* если админ изменил количество — пересобираем снежинки */
+  var lastN = window.SNOW_AMOUNT;
+  setInterval(function(){
+    if (window.SNOW_AMOUNT !== lastN) { lastN = window.SNOW_AMOUNT; buildFlakes(); }
+  }, 500);
+})();</script>
 </body>
 </html>
