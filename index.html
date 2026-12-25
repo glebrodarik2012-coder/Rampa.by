@@ -2626,7 +2626,7 @@ boot();
 </script>
 <style>
   /* Гирлянда вешается с потолка и ничего не перекрывает */
-  #garland { position: fixed !important; top: 0 !important; left: 0; width: 100%;
+  #garland { position: absolute !important; top: 0 !important; left: 0; width: 100%;
              z-index: 900; pointer-events: none; }
   /* Компактная полоса */
   header { padding: 6px 12px !important; position: relative; z-index: 1000; }
@@ -2678,7 +2678,7 @@ boot();
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.style.width = '100%';
   svg.style.height = '120px';
-  var swags = 4, W = 1200, sw = W / swags, depth = 40;
+  var swags = 4, W = 1200, sw = W / swags, depth = 110;
   var d = 'M0,0';
   for (var i = 0; i < swags; i++)
     d += ' C' + (i*sw + sw/3) + ',' + depth + ' ' + (i*sw + 2*sw/3) + ',' + depth + ' ' + ((i+1)*sw) + ',0';
