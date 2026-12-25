@@ -2625,15 +2625,33 @@ boot();
 })();
 </script>
 <style>
-  /* Гирлянда вешается с потолка и ничего не перекрывает */
+  /* Гирлянда вешается под шапку и ничего не перекрывает */
   #garland { position: absolute !important; top: 0 !important; left: 0; width: 100%;
              z-index: 900; pointer-events: none; }
   /* Компактная полоса */
   header { padding: 6px 12px !important; position: relative; z-index: 1000; }
 
-  /* Телефон: одна колонка, ровно друг под другом */
+  /* Телефон: одна колонка; фильтры — в одну строку */
   @media (max-width: 899px) {
     #points { display: grid !important; grid-template-columns: 1fr !important; gap: 14px !important; }
+    header { font-size: 12px !important; }
+    header .filters,
+    header form,
+    header .filter-bar,
+    header .controls {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      gap: 4px !important;
+    }
+    header label, header span { white-space: nowrap; }
+    header select {
+      flex: 1 1 0 !important;
+      min-width: 0 !important;
+      max-width: 90px !important;
+      font-size: 11px !important;
+      padding: 2px 4px !important;
+    }
   }
 
   /* Компьютер: ровно 3 точки в ряду, одна высота, кнопки прижаты к низу */
@@ -2669,11 +2687,11 @@ boot();
 </style>
 <script>
 (function(){
- var box = document.getElementById('garland');
- if (!box) return;
-var h = (document.querySelector('header') || {}).offsetHeight || 60;
-box.style.top = h + 'px';
-box.innerHTML = '';
+  var box = document.getElementById('garland');
+  if (!box) return;
+  var h = (document.querySelector('header') || {}).offsetHeight || 60;
+  box.style.setProperty('top', h + 'px', 'important');
+  box.innerHTML = '';
   var NS = 'http://www.w3.org/2000/svg';
   var svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 1200 140');
@@ -2732,6 +2750,77 @@ box.innerHTML = '';
     });
   }
   box.appendChild(svg);
+})();
+</script>
+ <style>
+  /* Подстраховка для селектов фильтров на телефоне */
+  @media (max-width: 899px) {
+    header select { max-width: 100px !important; }
+  }
+</style>
+<script>
+(function(){
+  /* 1. Фильтры Страна / Область / Город — в одну строку */
+  var header = document.querySelector('header');
+  if (header) {
+    var sel = [];
+    header.querySelectorAll('label, span, b, div').forEach(function(el){
+      if (el.children.length) return;
+      var t = (el.textContent || '').trim().replace(':', '').toLowerCase();
+      if (t === 'страна' || t === 'область' || t === 'город') {
+        var s = el.parentElement.querySelector('select');
+        if (s) sel.push({ lab: el, s: s });
+      }
+    });
+    if (sel.length >= 2) {
+      function allIn(r){ return sel.every(function(p){ return r.contains(p.lab) && r.contains(p.s); }); }
+      var row = sel[0].lab.parentElement;
+      while (row && !allIn(row)) row = row.parentElement;
+      if (row) {
+        row.style.setProperty('display', 'flex', 'important');
+        row.style.setProperty('flex-wrap', 'nowrap', 'important');
+        row.style.setProperty('align-items', 'center', 'important');
+        row.style.setProperty('justify-content', 'center', 'important');
+        row.style.setProperty('gap', '4px', 'important');
+        sel.forEach(function(p){
+          p.lab.style.whiteSpace = 'nowrap';
+          p.s.style.setProperty('min-width', '0', 'important');
+          p.s.style.setProperty('flex', '1 1 0', 'important');
+          p.s.style.setProperty('max-width', '110px', 'important');
+          p.s.style.setProperty('font-size', '11px', 'important');
+          p.s.style.setProperty('padding', '2px 3px', 'important');
+        });
+      }
+    }
+  }
+
+  /* 2. Снег поверх всей страницы */
+  var c = document.createElement('canvas');
+  c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:850;';
+  document.body.appendChild(c);
+  var ctx = c.getContext('2d');
+  function resize(){ c.width = innerWidth; c.height = innerHeight; }
+  resize();
+  addEventListener('resize', resize);
+  var flakes = [];
+  for (var i = 0; i < 60; i++)
+    flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+                  r: 1 + Math.random() * 2.5, v: 0.5 + Math.random() * 1.5,
+                  w: Math.random() * 2 - 1 });
+  (function tick(){
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    flakes.forEach(function(f){
+      f.y += f.v; f.x += f.w;
+      if (f.y > c.height) { f.y = -5; f.x = Math.random() * c.width; }
+      if (f.x > c.width) f.x = 0;
+      if (f.x < 0) f.x = c.width;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, 6.28);
+      ctx.fill();
+    });
+    requestAnimationFrame(tick);
+  })();
 })();
 </script>
 </body>
