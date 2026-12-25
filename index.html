@@ -2255,7 +2255,7 @@ function admFilter(f) {
 }
 function openAdmin() {
   var m = document.getElementById('admModal');
-  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=33'); return; }
+  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=30'); return; }
   if ($('admErr')) $('admErr').textContent = '';
   if ($('admName')) $('admName').value = '';
   if ($('admReason')) $('admReason').value = '';
@@ -2362,8 +2362,31 @@ function doBan(ban) {
   }).catch(function(err){ $('admErr').textContent = 'Ошибка: '+err; });
 }
 
-/* ---------- Выгрузка в Google Таблицу ---------- */
+/* ---------- Выгрузка в Google Таблицу (только новые строки) ---------- */
 var EXPORT_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0nkdng-B43J9WJ_MYboJKiBlYKYy7sO2lvje9AdusqKgei3Shx7g/exec';
+
+/* память об уже выгруженных строках — живёт в браузере */
+var EXPORT_SENT = {};
+try { EXPORT_SENT = JSON.parse(localStorage.getItem('rampaExport') || '{}'); } catch(e) { EXPORT_SENT = {}; }
+
+/* для «состояний» (Users, Points, Ratings) ключ — только суть, без меняющихся полей;
+   для записей-событий (Bans, Events, Chat, Radio, DM) — вся строка целиком */
+var EXPORT_KEY = {
+  Users:   function(r){ return r.phone; },
+  Points:  function(r){ return r.id; },
+  Ratings: function(r){ return r.point + '|' + r.city; }
+};
+function rowKey(sheet, row) {
+  var f = EXPORT_KEY[sheet];
+  return sheet + '|' + (f ? f(row) : JSON.stringify(row));
+}
+function onlyNew(sheet, rows) {
+  return (rows || []).filter(function(r) { return !EXPORT_SENT[rowKey(sheet, r)]; });
+}
+function rememberSent(sheet, rows) {
+  (rows || []).forEach(function(r) { EXPORT_SENT[rowKey(sheet, r)] = 1; });
+  try { localStorage.setItem('rampaExport', JSON.stringify(EXPORT_SENT)); } catch(e){}
+}
 
 function fmtCell(v) {
   if (v === undefined || v === null) return '';
@@ -2376,7 +2399,7 @@ function fmtCell(v) {
   return v;
 }
 
-/* кнопка: выгружает все листы таблицы */
+/* кнопка: выгружает только новые строки по каждому листу */
 function exportAll(silent) {
   const btn = document.getElementById('btnExport');
   if (btn && !silent) btn.textContent = 'Отправляем в таблицу...';
@@ -2492,14 +2515,16 @@ function exportAll(silent) {
   });
 }
 
-/* отправка одного листа */
+/* отправка одного листа: сначала отсеиваем уже отправленное, потом запоминаем */
 function postSheet(name, rows) {
-  if (!rows || !rows.length) return Promise.resolve();
+  const fresh = onlyNew(name, rows);
+  if (!fresh.length) return Promise.resolve();
   return fetch(EXPORT_URL, {
     method: 'POST', mode: 'no-cors',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(obj2(rows, name))
-  }).catch(function(){});
+    body: JSON.stringify(obj2(fresh, name))
+  }).then(function() { rememberSent(name, fresh); })
+    .catch(function(){});
 }
 
 function obj2(rows, name) {
@@ -2826,7 +2851,7 @@ boot();
     }
   }
 
-  /* 2. Снег поверх всей страницы — подчиняется настройке админа */
+  /* 2. Снег поверх всей страницы */
   var c = document.createElement('canvas');
   c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:850;';
   document.body.appendChild(c);
@@ -2834,40 +2859,26 @@ boot();
   function resize(){ c.width = innerWidth; c.height = innerHeight; }
   resize();
   addEventListener('resize', resize);
-  /* стартовое значение: сначала сохранённое в браузере, потом настройка из базы */
-  var savedSnow = parseInt(localStorage.getItem('rampaSnow'), 10);
-  if (isNaN(savedSnow)) savedSnow = (window.SNOW_AMOUNT != null) ? window.SNOW_AMOUNT : 60;
-  window.SNOW_AMOUNT = savedSnow;
   var flakes = [];
-  function buildFlakes(){
-    flakes = [];
-    for (var i = 0; i < Math.max(0, Math.min(500, window.SNOW_AMOUNT || 0)); i++)
-      flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
-                    r: 1 + Math.random() * 2.5, v: 0.5 + Math.random() * 1.5,
-                    w: Math.random() * 2 - 1 });
-  }
-  buildFlakes();
+  for (var i = 0; i < 60; i++)
+    flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+                  r: 1 + Math.random() * 2.5, v: 0.5 + Math.random() * 1.5,
+                  w: Math.random() * 2 - 1 });
   (function tick(){
     ctx.clearRect(0, 0, c.width, c.height);
-    if ((window.SNOW_AMOUNT || 0) > 0) {
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      flakes.forEach(function(f){
-        f.y += f.v; f.x += f.w;
-        if (f.y > c.height) { f.y = -5; f.x = Math.random() * c.width; }
-        if (f.x > c.width) f.x = 0;
-        if (f.x < 0) f.x = c.width;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, 6.28);
-        ctx.fill();
-      });
-    }
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    flakes.forEach(function(f){
+      f.y += f.v; f.x += f.w;
+      if (f.y > c.height) { f.y = -5; f.x = Math.random() * c.width; }
+      if (f.x > c.width) f.x = 0;
+      if (f.x < 0) f.x = c.width;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, 6.28);
+      ctx.fill();
+    });
     requestAnimationFrame(tick);
   })();
-  /* если админ изменил количество — пересобираем снежинки */
-  var lastN = window.SNOW_AMOUNT;
-  setInterval(function(){
-    if (window.SNOW_AMOUNT !== lastN) { lastN = window.SNOW_AMOUNT; buildFlakes(); }
-  }, 500);
-})();</script>
+})();
+</script>
 </body>
 </html>
