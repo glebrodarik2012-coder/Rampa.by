@@ -2624,15 +2624,48 @@ boot();
   };
 })();
 </script>
- <style>
+<style>
   /* Гирлянда вешается с потолка и ничего не перекрывает */
   #garland { position: fixed !important; top: 0 !important; left: 0; width: 100%;
              z-index: 900; pointer-events: none; }
   /* Компактная полоса */
   header { padding: 6px 12px !important; position: relative; z-index: 1000; }
-  /* Все точки строго одного размера */
-  #points { align-items: stretch !important; grid-auto-rows: 1fr; }
-  #points .card { align-self: stretch !important; }
+
+  /* Телефон: одна колонка, ровно друг под другом */
+  @media (max-width: 899px) {
+    #points { display: grid !important; grid-template-columns: 1fr !important; gap: 14px !important; }
+  }
+
+  /* Компьютер: ровно 3 точки в ряду, одна высота, кнопки прижаты к низу */
+  @media (min-width: 900px) {
+    #points {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 16px !important;
+      align-items: stretch !important;
+    }
+    #points .card {
+      height: 100% !important;
+      min-width: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-self: stretch !important;
+    }
+    #points .card .btns,
+    #points .card .btn-row,
+    #points .card .actions,
+    #points .card .card-actions,
+    #points .card > div:last-child { margin-top: auto !important; }
+    #points .card .btns,
+    #points .card .btn-row,
+    #points .card .actions,
+    #points .card .card-actions {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+      align-items: center !important;
+    }
+  }
 </style>
 <script>
 (function(){
@@ -2641,20 +2674,27 @@ boot();
   box.innerHTML = '';
   var NS = 'http://www.w3.org/2000/svg';
   var svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 1200 120');
+  svg.setAttribute('viewBox', '0 0 1200 140');
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.style.width = '100%';
-  svg.style.height = '90px';
-  var swags = 4, W = 1200, sw = W / swags, depth = 80;
+  svg.style.height = '120px';
+  var swags = 4, W = 1200, sw = W / swags, depth = 110;
   var d = 'M0,0';
   for (var i = 0; i < swags; i++)
     d += ' C' + (i*sw + sw/3) + ',' + depth + ' ' + (i*sw + 2*sw/3) + ',' + depth + ' ' + ((i+1)*sw) + ',0';
+  /* Толстый тёмный провод + светлая прожилка сверху — выглядит как настоящий кабель */
   var wire = document.createElementNS(NS, 'path');
   wire.setAttribute('d', d);
   wire.setAttribute('stroke', '#4a3b28');
-  wire.setAttribute('stroke-width', '2.5');
+  wire.setAttribute('stroke-width', '5');
   wire.setAttribute('fill', 'none');
   svg.appendChild(wire);
+  var wire2 = document.createElementNS(NS, 'path');
+  wire2.setAttribute('d', d);
+  wire2.setAttribute('stroke', '#7a6344');
+  wire2.setAttribute('stroke-width', '1.5');
+  wire2.setAttribute('fill', 'none');
+  svg.appendChild(wire2);
   var colors = ['#ff4d4d','#ffd24d','#4dff88','#4dd2ff','#b04dff','#ff4d94'];
   var ci = 0;
   function pointOn(t, s) {
