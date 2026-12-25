@@ -269,7 +269,7 @@
   <button class="btn-radio" onclick="openRadio()">📻 Рация</button>
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
- <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
+  <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
   <span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">100</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
@@ -566,7 +566,7 @@
       <option value="72">3 суток</option>
       <option value="168">7 суток</option>
       <option value="720">30 суток</option>
-      <option value="0" selected>Навсегda</option>
+      <option value="0" selected>Навсегда</option>
     </select>
     <div class="addErr" id="admErr"></div>
     <button class="btn btn-out" onclick="doBan(true)">Забанить</button>
@@ -2254,13 +2254,19 @@ function admFilter(f) {
   renderAdmUsers();
 }
 function openAdmin() {
-  $('admErr').textContent = '';
-  $('admName').value = '';
-  $('admReason').value = '';
-  $('admHours').value = '0';
-  $('admType').value = 'full';
+  var m = document.getElementById('admModal');
+  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=30'); return; }
+  if ($('admErr')) $('admErr').textContent = '';
+  if ($('admName')) $('admName').value = '';
+  if ($('admReason')) $('admReason').value = '';
+  if ($('admHours')) $('admHours').value = '0';
+  if ($('admType')) $('admType').value = 'full';
   admFilter('all');
-  $('admModal').style.display = 'flex';
+  m.style.position = 'fixed';
+  m.style.left = '0'; m.style.top = '0';
+  m.style.width = '100%'; m.style.height = '100%';
+  m.style.zIndex = '10050';
+  m.style.display = 'flex';
   $('admUsers').innerHTML = '<i>Загружаем список...</i>';
   refreshUsers(function(){ renderAdmUsers(); });
   startExportWatch();
@@ -2527,7 +2533,8 @@ function stopExportWatch() {
   if (EXPORT_TIMER) { clearInterval(EXPORT_TIMER); EXPORT_TIMER = null; }
 }
 function closeAdmin() {
-  $('admModal').style.display = 'none';
+  var m = document.getElementById('admModal');
+  if (m) m.style.display = 'none';
   stopExportWatch();
 }
 
@@ -2753,38 +2760,25 @@ boot();
 })();
 </script>
 <style>
-  /* Настройки телефона: фильтры, размер, ровные карточки в 3 ряда */
+  /* Подстраховка для селектов фильтров на телефоне */
   @media (max-width: 899px) {
     html, body { max-width: 100% !important; overflow-x: hidden !important; }
-    header { width: 100% !important; box-sizing: border-box !important; padding: 4px 6px !important; }
-    header .hfilters {
-      display: flex !important; flex-wrap: nowrap !important;
-      justify-content: center !important; align-items: center !important;
-      gap: 3px !important; width: 100% !important; min-width: 0 !important;
-    }
-    header .hfilters label { font-size: 10px !important; white-space: nowrap !important; }
-    header select {
-      min-width: 0 !important; flex: 1 1 0 !important;
-      max-width: 76px !important; font-size: 10px !important; padding: 3px 2px !important;
-    }
+    header { width: 100% !important; box-sizing: border-box !important; }
+    header select { max-width: 88px !important; font-size: 11px !important; }
+    header label, header span { font-size: 11px !important; }
+    /* Крупнее весь сайт на телефоне */
     body { font-size: 16px !important; }
-    /* Точки: три ровных колонки, карточки одного размера */
+    /* Точки: три в ряд */
     #points {
       display: grid !important;
       grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
       gap: 8px !important;
-      align-items: stretch !important;
     }
     #points .card {
-      min-width: 0 !important; width: 100% !important; height: 100% !important;
-      box-sizing: border-box !important;
-      font-size: 10px !important; line-height: 1.3 !important;
+      min-width: 0 !important;
+      font-size: 11px !important;
       padding: 8px 6px !important;
-      display: flex !important; flex-direction: column !important;
-      overflow-wrap: break-word; word-break: break-word;
     }
-    #points .card > div:last-child { margin-top: auto !important; }
-    #points .card button { font-size: 10px !important; padding: 5px 4px !important; }
   }
 </style>
 <script>
@@ -2815,8 +2809,8 @@ boot();
           p.lab.style.whiteSpace = 'nowrap';
           p.s.style.setProperty('min-width', '0', 'important');
           p.s.style.setProperty('flex', '1 1 0', 'important');
-          p.s.style.setProperty('max-width', '76px', 'important');
-          p.s.style.setProperty('font-size', '10px', 'important');
+          p.s.style.setProperty('max-width', '110px', 'important');
+          p.s.style.setProperty('font-size', '11px', 'important');
           p.s.style.setProperty('padding', '2px 3px', 'important');
         });
       }
