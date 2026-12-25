@@ -2752,10 +2752,26 @@ boot();
   box.appendChild(svg);
 })();
 </script>
- <style>
+<style>
   /* Подстраховка для селектов фильтров на телефоне */
   @media (max-width: 899px) {
-    header select { max-width: 100px !important; }
+    html, body { max-width: 100% !important; overflow-x: hidden !important; }
+    header { width: 100% !important; box-sizing: border-box !important; }
+    header select { max-width: 88px !important; font-size: 11px !important; }
+    header label, header span { font-size: 11px !important; }
+    /* Крупнее весь сайт на телефоне */
+    body { font-size: 16px !important; }
+    /* Точки: три в ряд */
+    #points {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 8px !important;
+    }
+    #points .card {
+      min-width: 0 !important;
+      font-size: 11px !important;
+      padding: 8px 6px !important;
+    }
   }
 </style>
 <script>
