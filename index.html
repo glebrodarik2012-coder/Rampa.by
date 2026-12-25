@@ -13,8 +13,6 @@
   header { background: #2c3e50; color: #fff; padding: 10px 12px 44px; font-size: 18px; font-weight: bold;
            display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   header .ttl { flex: 0 0 auto; white-space: nowrap; }
-  header .vbadge { flex: 0 0 auto; background: #2c3e50; color: #9fd5f5;
-    font-size: 11px; font-weight: normal; padding: 3px 8px; border-radius: 8px; }
   header .hname input { padding: 6px 8px; border: 1px solid #4a6076; border-radius: 6px;
                         font-size: 14px; width: 150px; }
   header .saved { font-size: 11px; color: #a9d5b5; font-weight: normal; }
@@ -190,8 +188,7 @@
 }
 @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 </style>
- <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">console.log('Свободная рампа — версия v35');
-</script>
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 </head>
@@ -259,7 +256,6 @@
 <body>
 <header>
   <span class="ttl">🚚 Свободная рампа</span>
-  <span class="vbadge" id="verBadge">v35</span>
   <span class="hname"><input id="name" placeholder="Ваше имя" size="10" title="Нажмите, чтобы изменить имя"></span>
   <span class="saved" id="savedHint"></span>
   <span class="hfilters">
@@ -274,7 +270,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">100</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v36</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -2259,7 +2255,7 @@ function admFilter(f) {
 }
 function openAdmin() {
   var m = document.getElementById('admModal');
-  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=35'); return; }
+  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=30'); return; }
   if ($('admErr')) $('admErr').textContent = '';
   if ($('admName')) $('admName').value = '';
   if ($('admReason')) $('admReason').value = '';
@@ -2369,6 +2365,28 @@ function doBan(ban) {
 /* ---------- Выгрузка в Google Таблицу ---------- */
 var EXPORT_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0nkdng-B43J9WJ_MYboJKiBlYKYy7sO2lvje9AdusqKgei3Shx7g/exec';
 
+/* память об уже выгруженных строках — живёт в браузере */
+var EXPORT_SENT = {};
+try { EXPORT_SENT = JSON.parse(localStorage.getItem('rampaExport') || '{}'); } catch(e) { EXPORT_SENT = {}; }
+
+/* состояния (Users, Points, Ratings) — ключ по сути, события (Bans, Events, Chat, Radio, DM) — вся строка */
+var EXPORT_KEY = {
+  Users:   function(r){ return r.phone; },
+  Points:  function(r){ return r.id; },
+  Ratings: function(r){ return r.point + '|' + r.city; }
+};
+function rowKey(sheet, row) {
+  var f = EXPORT_KEY[sheet];
+  return sheet + '|' + (f ? f(row) : JSON.stringify(row));
+}
+function onlyNew(sheet, rows) {
+  return (rows || []).filter(function(r) { return !EXPORT_SENT[rowKey(sheet, r)]; });
+}
+function rememberSent(sheet, rows) {
+  (rows || []).forEach(function(r) { EXPORT_SENT[rowKey(sheet, r)] = 1; });
+  try { localStorage.setItem('rampaExport', JSON.stringify(EXPORT_SENT)); } catch(e){}
+}
+
 function fmtCell(v) {
   if (v === undefined || v === null) return '';
   if (typeof v === 'boolean') return v ? 'да' : 'нет';
@@ -2380,7 +2398,7 @@ function fmtCell(v) {
   return v;
 }
 
-/* кнопка: выгружает все листы таблицы */
+/* кнопка: выгружает только новые строки по каждому листу */
 function exportAll(silent) {
   const btn = document.getElementById('btnExport');
   if (btn && !silent) btn.textContent = 'Отправляем в таблицу...';
@@ -2461,7 +2479,7 @@ function exportAll(silent) {
     return Promise.all([postSheet('Points', points), postSheet('Ratings', ratings)]);
   }).catch(function(){}));
 
-  /* Chat + Radio — из msgs: pointId='radio' на Radio, остальное на Chat */
+  /* Chat + Radio — из msgs */
   jobs.push(db.collection('msgs').limit(300).get().then(function(snap) {
     const chat = [], radio = [];
     snap.forEach(function(d) {
@@ -2496,14 +2514,16 @@ function exportAll(silent) {
   });
 }
 
-/* отправка одного листа */
+/* отправка одного листа: отсеиваем уже отправленное, потом запоминаем */
 function postSheet(name, rows) {
-  if (!rows || !rows.length) return Promise.resolve();
+  const fresh = onlyNew(name, rows);
+  if (!fresh.length) return Promise.resolve();
   return fetch(EXPORT_URL, {
     method: 'POST', mode: 'no-cors',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(obj2(rows, name))
-  }).catch(function(){});
+    body: JSON.stringify(obj2(fresh, name))
+  }).then(function() { rememberSent(name, fresh); })
+    .catch(function(){});
 }
 
 function obj2(rows, name) {
@@ -2586,7 +2606,7 @@ boot();
 (function(){
   var c = document.getElementById('snowCanvas'), ctx = c.getContext('2d');
    document.body.appendChild(c);
-  var flakes = [], W, H, amount = 100;
+  var flakes = [], W, H, amount = 0;
   function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
   window.addEventListener('resize', resize); resize();
   function buildFlakes(){
@@ -2830,7 +2850,7 @@ boot();
     }
   }
 
-  /* 2. Снег поверх всей страницы */
+  /* 2. Снег поверх всей страницы — подчиняется настройке админа */
   var c = document.createElement('canvas');
   c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:850;';
   document.body.appendChild(c);
@@ -2839,25 +2859,36 @@ boot();
   resize();
   addEventListener('resize', resize);
   var flakes = [];
-  for (var i = 0; i < 60; i++)
-    flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
-                  r: 1 + Math.random() * 2.5, v: 0.5 + Math.random() * 1.5,
-                  w: Math.random() * 2 - 1 });
+  function buildFlakes2(){
+    flakes = [];
+    for (var i = 0; i < Math.max(0, Math.min(500, window.SNOW_AMOUNT || 0)); i++)
+      flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+                    r: 1 + Math.random() * 2.5, v: 0.5 + Math.random() * 1.5,
+                    w: Math.random() * 2 - 1 });
+  }
+  buildFlakes2();
   (function tick(){
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    flakes.forEach(function(f){
-      f.y += f.v; f.x += f.w;
-      if (f.y > c.height) { f.y = -5; f.x = Math.random() * c.width; }
-      if (f.x > c.width) f.x = 0;
-      if (f.x < 0) f.x = c.width;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, 6.28);
-      ctx.fill();
-    });
+    if ((window.SNOW_AMOUNT || 0) > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      flakes.forEach(function(f){
+        f.y += f.v; f.x += f.w;
+        if (f.y > c.height) { f.y = -5; f.x = Math.random() * c.width; }
+        if (f.x > c.width) f.x = 0;
+        if (f.x < 0) f.x = c.width;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, 6.28);
+        ctx.fill();
+      });
+    }
     requestAnimationFrame(tick);
   })();
+  var lastN = window.SNOW_AMOUNT;
+  setInterval(function(){
+    if (window.SNOW_AMOUNT !== lastN) { lastN = window.SNOW_AMOUNT; buildFlakes2(); }
+  }, 500);
 })();
 </script>
+<script>console.log("Свободная рампа — версия v36");</script>
 </body>
 </html>
