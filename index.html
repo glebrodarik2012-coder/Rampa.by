@@ -2262,11 +2262,8 @@ function openAdmin() {
   if ($('admHours')) $('admHours').value = '0';
   if ($('admType')) $('admType').value = 'full';
   admFilter('all');
-  m.style.position = 'fixed';
-  m.style.left = '0'; m.style.top = '0';
-  m.style.width = '100%'; m.style.height = '100%';
-  m.style.zIndex = '10050';
-  m.style.display = 'flex';
+  if (m.parentElement !== document.body) document.body.appendChild(m);
+  m.style.cssText = 'position:fixed !important;left:0 !important;top:0 !important;width:100vw !important;height:100vh !important;z-index:10050 !important;display:flex !important;background:rgba(0,0,0,.45) !important';
   $('admUsers').innerHTML = '<i>Загружаем список...</i>';
   refreshUsers(function(){ renderAdmUsers(); });
   startExportWatch();
@@ -2623,11 +2620,23 @@ boot();
 })();
 (function(){
   var ref = db.collection('settings').doc('snow');
+  function saved() {
+    try {
+      var v = parseInt(localStorage.getItem('rampaSnow'), 10);
+      return isNaN(v) ? null : v;
+    } catch(e) { return null; }
+  }
+  var local = saved();
+  if (local != null) window.setSnow(local);
   ref.onSnapshot(function(snap){
+    if (saved() != null) return;
     if (snap.exists && snap.data().amount != null) window.setSnow(snap.data().amount);
   }, function(){});
   window.changeSnow = function(delta){
-    ref.set({ amount: Math.max(0, Math.min(500, window.SNOW_AMOUNT + delta)) });
+    var next = Math.max(0, Math.min(500, (window.SNOW_AMOUNT || 0) + delta));
+    try { localStorage.setItem('rampaSnow', String(next)); } catch(e){}
+    window.setSnow(next);
+    try { ref.set({ amount: next }); } catch(e){}
   };
 })();
 </script>
