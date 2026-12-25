@@ -2669,9 +2669,11 @@ boot();
 </style>
 <script>
 (function(){
-  var box = document.getElementById('garland');
-  if (!box) return;
-  box.innerHTML = '';
+ var box = document.getElementById('garland');
+ if (!box) return;
+var h = (document.querySelector('header') || {}).offsetHeight || 60;
+box.style.top = h + 'px';
+box.innerHTML = '';
   var NS = 'http://www.w3.org/2000/svg';
   var svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 1200 140');
