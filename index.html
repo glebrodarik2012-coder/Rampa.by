@@ -2624,5 +2624,73 @@ boot();
   };
 })();
 </script>
+ <style>
+  /* Гирлянда вешается с потолка и ничего не перекрывает */
+  #garland { position: fixed !important; top: 0 !important; left: 0; width: 100%;
+             z-index: 900; pointer-events: none; }
+  /* Компактная полоса */
+  header { padding: 6px 12px !important; position: relative; z-index: 1000; }
+  /* Все точки строго одного размера */
+  #points { align-items: stretch !important; grid-auto-rows: 1fr; }
+  #points .card { align-self: stretch !important; }
+</style>
+<script>
+(function(){
+  var box = document.getElementById('garland');
+  if (!box) return;
+  box.innerHTML = '';
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 1200 120');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.style.width = '100%';
+  svg.style.height = '90px';
+  var swags = 4, W = 1200, sw = W / swags, depth = 80;
+  var d = 'M0,0';
+  for (var i = 0; i < swags; i++)
+    d += ' C' + (i*sw + sw/3) + ',' + depth + ' ' + (i*sw + 2*sw/3) + ',' + depth + ' ' + ((i+1)*sw) + ',0';
+  var wire = document.createElementNS(NS, 'path');
+  wire.setAttribute('d', d);
+  wire.setAttribute('stroke', '#4a3b28');
+  wire.setAttribute('stroke-width', '2.5');
+  wire.setAttribute('fill', 'none');
+  svg.appendChild(wire);
+  var colors = ['#ff4d4d','#ffd24d','#4dff88','#4dd2ff','#b04dff','#ff4d94'];
+  var ci = 0;
+  function pointOn(t, s) {
+    var P0 = {x: s*sw, y: 0}, P1 = {x: s*sw + sw/3, y: depth},
+        P2 = {x: s*sw + 2*sw/3, y: depth}, P3 = {x: (s+1)*sw, y: 0};
+    var u = 1 - t;
+    return { x: u*u*u*P0.x + 3*u*u*t*P1.x + 3*u*t*t*P2.x + t*t*t*P3.x,
+             y: u*u*u*P0.y + 3*u*u*t*P1.y + 3*u*t*t*P2.y + t*t*t*P3.y };
+  }
+  for (var s = 0; s < swags; s++) {
+    [0.2, 0.5, 0.8].forEach(function(t) {
+      var p = pointOn(t, s), col = colors[ci++ % colors.length];
+      var g = document.createElementNS(NS, 'g');
+      var stem = document.createElementNS(NS, 'line');
+      stem.setAttribute('x1', p.x); stem.setAttribute('y1', p.y);
+      stem.setAttribute('x2', p.x); stem.setAttribute('y2', p.y + 12);
+      stem.setAttribute('stroke', '#333'); stem.setAttribute('stroke-width', '2');
+      g.appendChild(stem);
+      var cap = document.createElementNS(NS, 'rect');
+      cap.setAttribute('x', p.x - 4); cap.setAttribute('y', p.y + 12);
+      cap.setAttribute('width', 8); cap.setAttribute('height', 6);
+      cap.setAttribute('rx', 2); cap.setAttribute('fill', '#2f2f2f');
+      g.appendChild(cap);
+      var bulb = document.createElementNS(NS, 'ellipse');
+      bulb.setAttribute('cx', p.x); bulb.setAttribute('cy', p.y + 26);
+      bulb.setAttribute('rx', 7); bulb.setAttribute('ry', 10);
+      bulb.setAttribute('fill', col);
+      bulb.style.filter = 'drop-shadow(0 0 8px ' + col + ')';
+      bulb.style.animation = 'flicker 2.2s infinite';
+      bulb.style.animationDelay = (Math.random() * 2).toFixed(2) + 's';
+      g.appendChild(bulb);
+      svg.appendChild(g);
+    });
+  }
+  box.appendChild(svg);
+})();
+</script>
 </body>
 </html>
