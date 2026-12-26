@@ -203,6 +203,11 @@
     overflow:hidden;flex-shrink:0; }
   .avbig img { width:100%;height:100%;object-fit:cover;display:block; }
   .profcol { display:flex;flex-direction:column;gap:6px; }
+  .clickuser { cursor:pointer; }
+  .clickuser:hover { text-decoration:underline; }
+  .who.clickuser, .clickuser .who { color:#1f618d; }
+  .ucline { font-size:14px;color:#444;margin:3px 0; }
+  .ucphoto { max-width:100%;border-radius:10px;margin-top:8px;display:block; }
   .drvline { font-size:12px;color:#666; }
 </style>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -289,7 +294,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v40</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v41</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -505,8 +510,28 @@
       <button class="btn" id="carDrop" onclick="dropCarPhoto()" style="display:none;margin-top:6px;">Убрать фото машины</button>
     </div>
     <div id="profErr" class="err" style="display:none;"></div>
+    <div id="profOk" style="display:none;color:#1e8449;font-size:13px;margin:4px 0;">&#9989; Сохранено</div>
     <button class="btn btn-in" onclick="saveProfile()">Сохранить</button>
     <button class="btn" onclick="closeProfile()">Закрыть</button>
+  </div>
+</div>
+
+<!-- Карточка профиля другого человека -->
+<div id="userCardModal" class="modal">
+  <div class="box" style="max-width:430px;">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+      <div class="avbig" id="ucAvatar">&#128100;</div>
+      <div style="min-width:0;">
+        <b id="ucName" style="font-size:17px;"></b><span id="ucRole"></span>
+        <div id="ucReg" style="font-size:13px;color:#777;"></div>
+      </div>
+    </div>
+    <div id="ucCar" class="ucline"></div>
+    <div id="ucCargo" class="ucline"></div>
+    <div id="ucPhotoWrap" style="display:none;"><img id="ucPhoto" class="ucphoto" alt="Фото машины"></div>
+    <div id="ucErr" class="err" style="display:none;"></div>
+    <button class="btn btn-in" id="ucDmBtn" onclick="openDmFromCard()">&#128172; Написать в диалог</button>
+    <button class="btn" onclick="closeUserCard()">Закрыть</button>
   </div>
 </div>
 
@@ -1558,8 +1583,10 @@ function renderMsgs(msgs) {
         media = '<a class="filelink" href="'+m.fileUrl+'" target="_blank">📎 Файл: открыть</a>';
       }
     }
+    const jn = jsStr(m.user);
     html += '<div class="msg" data-idx="'+idx+'">'+
-            avChip(m.user, 22)+'<span class="who">'+esc(m.user)+':</span>'+
+            '<span class="clickuser" onclick="openUserCard(\''+jn+'\')">'+avChip(m.user, 22)+'</span>'+
+            '<span class="who clickuser" onclick="openUserCard(\''+jn+'\')">'+esc(m.user)+':</span>'+
             roleBadge(m.role, true)+' '+
             esc(m.text)+'<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
   });
@@ -1853,6 +1880,64 @@ function openProfile() {
   $('profileModal').style.display = 'flex';
 }
 function closeProfile() { $('profileModal').style.display = 'none'; }
+/* строка имени внутри атрибута onclick — с экранированием кавычек */
+function jsStr(s) {
+  return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/[\n\r]/g, ' ');
+}
+var UC_PEER = null;
+function fillUserCard(u) {
+  const nm = UC_PEER || '';
+  $('ucName').textContent = nm;
+  $('ucRole').innerHTML = u && u.role ? ' ' + roleBadge(u.role, false) : '';
+  $('ucReg').textContent = u && u.ts ? 'На сайте с ' + fmtDateOnly(u.ts) : '';
+  const av = u && u.avatar;
+  if (av) {
+    $('ucAvatar').innerHTML = '<img src="' + av + '" alt="">';
+    $('ucAvatar').style.background = '#27ae60';
+  } else {
+    $('ucAvatar').textContent = nm.charAt(0).toUpperCase() || '?';
+    $('ucAvatar').style.background = AV_COLORS[avColorIdx(nm)];
+  }
+  $('ucCar').textContent = u && u.car ? '\ud83d\ude9a ' + u.car : '';
+  $('ucCargo').textContent = u && u.cargo ? '\ud83d\udce6 Возит: ' + u.cargo : '';
+  if (u && u.carPhoto) {
+    $('ucPhoto').src = u.carPhoto;
+    $('ucPhotoWrap').style.display = 'block';
+  } else {
+    $('ucPhotoWrap').style.display = 'none';
+  }
+  $('ucErr').style.display = 'none';
+}
+function openUserCard(name) {
+  UC_PEER = String(name || '');
+  const u = userByName(UC_PEER) || userByPhone(UC_PEER);
+  fillUserCard(u);
+  if (UC_PEER === getUser().name) {
+    $('ucDmBtn').style.display = 'none';
+    if (!u) $('ucReg').textContent = 'Это ваш профиль — заполните его через кружок в шапке';
+  } else {
+    $('ucDmBtn').style.display = 'inline-block';
+  }
+  $('userCardModal').style.display = 'flex';
+  if (!u) {
+    refreshUsers(function() {
+      if ($('userCardModal').style.display !== 'flex') return;
+      const u2 = userByName(UC_PEER) || userByPhone(UC_PEER);
+      if (u2) fillUserCard(u2);
+      else {
+        $('ucErr').textContent = 'Данных об этом пользователе пока нет — возможно, он ещё не зарегистрировался';
+        $('ucErr').style.display = 'block';
+      }
+    });
+  }
+}
+function closeUserCard() { $('userCardModal').style.display = 'none'; }
+function openDmFromCard() {
+  const peer = UC_PEER;
+  closeUserCard();
+  if (peer) openDm(peer);
+}
 function pickAvatar(input) {
   const f = input.files && input.files[0];
   if (!f) return;
@@ -1896,7 +1981,12 @@ function saveProfile() {
     else localStorage.removeItem('mq_avatar');
     updateMyAvatar();
     refreshUsers(function() { updateMyAvatar(); });
-    $('profileModal').style.display = 'none';
+    $('profErr').style.display = 'none';
+    $('profOk').style.display = 'block';
+    setTimeout(function() {
+      $('profileModal').style.display = 'none';
+      $('profOk').style.display = 'none';
+    }, 700);
   }).catch(function(e) {
     $('profErr').textContent = 'Ошибка сохранения: ' + (e && e.message ? e.message : e);
     $('profErr').style.display = 'block';
@@ -2018,7 +2108,9 @@ function renderRadioMsg(m) {
   const id = driveId(m.fileUrl || '');
   const row = document.createElement('div');
   row.className = 'rmsg' + (m.user === me ? ' mine' : '') + (id ? ' clickable' : '');
-  row.innerHTML = avChip(m.user, 20)+'<span class="who">'+esc(m.user||'')+'</span>'+
+  const jn = jsStr(m.user || '');
+  row.innerHTML = '<span class="clickuser" onclick="openUserCard(\''+jn+'\'); event.stopPropagation();">'+avChip(m.user, 20)+'</span>'+
+    '<span class="who clickuser" onclick="openUserCard(\''+jn+'\'); event.stopPropagation();">'+esc(m.user||'')+'</span>'+
     (id ? '<span class="replay" title="Прослушать">▶</span>' : '')+
     '<span class="when">'+fmtDT(m.time)+'</span>';
   if (id) {
@@ -2298,7 +2390,7 @@ function scanDrivers() {
         return '<div class="drvitem" onclick="openDm(\''+esc(d.user)+'\')">'+
           '<span style="display:inline-flex;align-items:center;gap:8px;min-width:0">'+
           avChip(d.user, 30)+
-          '<span><b>'+esc(d.user)+'</b>'+carCargoLine(d.user)+'</span></span>'+
+          '<span><b class="clickuser" onclick="openUserCard(\''+jsStr(d.user)+'\'); event.stopPropagation();">'+esc(d.user)+'</b>'+carCargoLine(d.user)+'</span></span>'+
           '<span style="color:#2980b9;font-weight:bold">'+d.dist+' км</span></div>';
       }).join('');
     });
@@ -2340,8 +2432,10 @@ function openDm(peer) {
         /* голосовые диалога тоже качаем в фон заранее */
         prefetchAudio(driveId(m.fileUrl));
       }
+      const jn = jsStr(m.from);
       return '<div class="msg" data-idx="'+idx+'" style="'+(mine?'background:#e8f6ee; margin-left:40px;':'')+'">'+
-        avChip(m.from, 22)+'<span class="who">'+esc(m.from)+':</span> '+esc(m.text)+
+        '<span class="clickuser" onclick="openUserCard(\''+jn+'\')">'+avChip(m.from, 22)+'</span>'+
+        '<span class="who clickuser" onclick="openUserCard(\''+jn+'\')">'+esc(m.from)+':</span> '+esc(m.text)+
         '<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
     }).join('') || '<i>Сообщений пока нет</i>';
     $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
@@ -3110,6 +3204,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v38");</script>
+<script>console.log("Свободная рампа — версия v41");</script>
 </body>
 </html>
