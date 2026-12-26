@@ -196,13 +196,7 @@
   .garland { position: absolute; top: 46px; left: 0; width: 100%; z-index: 9998; pointer-events: none; }
   .garland svg { display: block; width: 100%; height: 52px; }
   @keyframes flicker { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
-  @media (max-width: 700px) {
-    .garland { display: none; } header { padding-bottom: 10px; }
-    header .hfilters { width: 100%; justify-content: flex-start; }
-    header .hfilters label { font-size: 11px; }
-    header select { max-width: 38vw; min-width: 0; padding: 6px 4px; font-size: 12px; }
-    #points { grid-template-columns: 1fr !important; }
-  }
+  @media (max-width: 700px) { .garland { display: none; } header { padding-bottom: 10px; } }
 </style>
 <div class="garland" id="garland"></div>
 <script>
@@ -276,7 +270,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v37</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v38</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -481,7 +475,6 @@
       <div id="radioMuteNote" class="mute-note" style="display:none;">
         🔇 Вам запрещено выходить в эфир — мут рации от администратора
       </div>
-      <div id="radioNote" class="mute-note" style="display:none;"></div>
       <div id="radioMsgs"></div>
       <div class="radiorow" style="justify-content:center">
         <label>Слышно на:</label>
@@ -1740,15 +1733,12 @@ function radioBeep() {
     osc.start(); setTimeout(function(){ osc.stop(); }, 180);
   } catch(e){}
 }
-function isTelegram() {
-  return /telegram/i.test(navigator.userAgent || '');
-}
 function openRadio() {
-  const u = getUser();
-  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
-  /* окно открываем первым делом — чтобы рация появилась, даже если что-то ниже упадёт */
+  /* окно открываем первым делом — даже если дальше что-то споткнётся */
   $('radioModal').style.display = 'flex';
   try {
+    const u = getUser();
+    if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
     switchRadioTab('live');
     $('radioMsgs').innerHTML = '';
     radioLast = 0; radioQueue = []; playedKeys = {}; radioFirstSync = true;
@@ -1759,16 +1749,22 @@ function openRadio() {
     applyMute();
     if (RADIO_BANNED) showMuteScreen('radio');
     startRadioWatch();
-  } catch(e) { console.log('радио: ' + e); }
-  const note = $('radioNote');
-  if (note) {
-    if (isTelegram()) {
-      note.textContent = '⚠️ Вы открыли сайт в браузере Telegram — он может запрещать микрофон и звук. Скопируйте адрес сайта и вставьте в Safari, там рация работает полностью.';
-      note.style.display = 'block';
-    } else {
-      note.style.display = 'none';
-    }
+  } catch(e) {
+    console.error('Рация:', e);
   }
+  try {
+    var isTg = /Telegram/i.test(navigator.userAgent || '');
+    var note = document.getElementById('tgRadioNote');
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'tgRadioNote';
+      note.style.cssText = 'background:#fff3cd;color:#856404;border:1px solid #ffeeba;border-radius:6px;padding:8px;font-size:13px;margin-bottom:8px;';
+      note.textContent = '⚠ Этот браузер (Telegram) может запрещать микрофон и звук. Скопируйте адрес сайта и откройте его в Safari';
+      var pane = document.getElementById('paneLive');
+      if (pane) pane.insertBefore(note, pane.firstChild);
+    }
+    note.style.display = isTg ? 'block' : 'none';
+  } catch(e) {}
 }
 function closeRadio() {
   radioOpen = false;
@@ -1982,7 +1978,7 @@ function startRadioRecording() {
   radioBeep();
   unlockRadio();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    $('pttHint').textContent = isTelegram() ? 'Браузер Telegram не даёт микрофон. Откройте сайт в Safari или используйте «Файл с диктофона»' : 'Запись не поддерживается — используйте «Файл с диктофона»';
+    $('pttHint').textContent = 'Запись не поддерживается — используйте «Файл с диктофона»';
     return;
   }
   $('pttHint').textContent = 'Готовим микрофон...';
@@ -1991,7 +1987,7 @@ function startRadioRecording() {
     try { mediaRec = new MediaRecorder(stream); }
     catch(e) {
       try { mediaRec = new MediaRecorder(stream, { mimeType: 'audio/webm' }); }
-      catch(e2) { $('pttHint').textContent = isTelegram() ? 'Браузер Telegram не даёт запись. Откройте сайт в Safari или используйте «Файл с диктофона»' : 'Запись не поддерживается на этом устройстве — используйте «Файл с диктофона»'; return; }
+      catch(e2) { $('pttHint').textContent = 'Запись не поддерживается на этом устройстве'; return; }
     }
     mediaRec.ondataavailable = function(e) { if (e.data && e.data.size) recChunks.push(e.data); };
     mediaRec.onstop = function() {
@@ -2017,15 +2013,9 @@ function startRadioRecording() {
         $('pttHint').textContent = '🔴 В ЭФИРЕ — до лимита: '+left+' сек. Повторное нажатие — стоп';
       }
     }, 1000);
-  }).catch(function(err) {
+  }).catch(function() {
     setPttUi(false);
-    const nm = String((err && err.name) || err || '');
-    if (nm.indexOf('NotAllowed') >= 0 || nm.indexOf('Permission') >= 0)
-      $('pttHint').textContent = 'Микрофон запрещён. Разрешите доступ (значок замка в адресной строке) или откройте сайт в Safari';
-    else if (isTelegram())
-      $('pttHint').textContent = 'Браузер Telegram не даёт микрофон. Скопируйте адрес и откройте сайт в Safari — там запись работает';
-    else
-      $('pttHint').textContent = 'Микрофон недоступен. Разрешите доступ (значок замка в адресной строке)';
+    $('pttHint').textContent = 'Микрофон недоступен. Разрешите доступ (значок замка в адресной строке)';
   });
 }
 /* кнопка — переключатель: первое нажатие пишет, второе останавливает и отправляет */
@@ -2283,7 +2273,7 @@ function admFilter(f) {
 }
 function openAdmin() {
   var m = document.getElementById('admModal');
-  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=37'); return; }
+  if (!m) { alert('Блок админки не найден на странице — значит, сайт отдаёт старую версию. Обнови с ?v=38'); return; }
   if ($('admErr')) $('admErr').textContent = '';
   if ($('admName')) $('admName').value = '';
   if ($('admReason')) $('admReason').value = '';
@@ -2825,21 +2815,24 @@ boot();
   @media (max-width: 899px) {
     html, body { max-width: 100% !important; overflow-x: hidden !important; }
     header { width: 100% !important; box-sizing: border-box !important; }
-    header select { max-width: 88px !important; font-size: 11px !important; }
-    header label, header span { font-size: 11px !important; }
+    header select { max-width: 40vw !important; font-size: 12px !important; }
+    header label, header span { font-size: 12px !important; }
     /* Крупнее весь сайт на телефоне */
     body { font-size: 16px !important; }
-    /* Точки: три в ряд */
+    /* Точки: одна на всю ширину ряда, обычный размер текста */
     #points {
       display: grid !important;
-      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-      gap: 8px !important;
+      grid-template-columns: 1fr !important;
+      gap: 12px !important;
     }
     #points .card {
       min-width: 0 !important;
-      font-size: 11px !important;
-      padding: 8px 6px !important;
+      width: 100% !important;
+      box-sizing: border-box !important;
+      font-size: 15px !important;
+      padding: 14px !important;
     }
+    #points .card h3 { font-size: 17px !important; }
   }
 </style>
 <script>
@@ -2862,7 +2855,7 @@ boot();
       while (row && !allIn(row)) row = row.parentElement;
       if (row) {
         row.style.setProperty('display', 'flex', 'important');
-        row.style.setProperty('flex-wrap', 'nowrap', 'important');
+        row.style.setProperty('flex-wrap', 'wrap', 'important');
         row.style.setProperty('align-items', 'center', 'important');
         row.style.setProperty('justify-content', 'center', 'important');
         row.style.setProperty('gap', '4px', 'important');
@@ -2870,9 +2863,9 @@ boot();
           p.lab.style.whiteSpace = 'nowrap';
           p.s.style.setProperty('min-width', '0', 'important');
           p.s.style.setProperty('flex', '1 1 0', 'important');
-          p.s.style.setProperty('max-width', '110px', 'important');
-          p.s.style.setProperty('font-size', '11px', 'important');
-          p.s.style.setProperty('padding', '2px 3px', 'important');
+          p.s.style.setProperty('max-width', '40vw', 'important');
+          p.s.style.setProperty('font-size', '12px', 'important');
+          p.s.style.setProperty('padding', '3px 4px', 'important');
         });
       }
     }
@@ -2917,6 +2910,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v37");</script>
+<script>console.log("Свободная рампа — версия v38");</script>
 </body>
 </html>
