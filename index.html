@@ -211,6 +211,8 @@
   .avcircle { display:inline-flex;align-items:center;justify-content:center;border-radius:50%;
     overflow:hidden;flex-shrink:0;vertical-align:middle;color:#fff;font-weight:bold; }
   .avcircle img { width:100%;height:100%;object-fit:cover;display:block; }
+  .msg .avcircle, .rmsg .avcircle { margin-right:8px; }
+  .msg .who { margin-left:0; }
   .profrow { display:flex;align-items:center;gap:14px;margin:10px 0;flex-wrap:wrap; }
   .avbig { width:84px;height:84px;border-radius:50%;background:#27ae60;color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;
@@ -309,7 +311,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v48</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v49</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -399,7 +401,8 @@
       <input id="chatText" placeholder="Сообщение...">
       <button class="btn btn-cam" onclick="document.getElementById('camInput').click()">📸 Фото</button>
       <button class="btn btn-vid" onclick="document.getElementById('vidInput').click()">🎬 Видео</button>
-      <label class="lbl-file lbl-voice" for="voiceFile">🎙 Голосовое</label>
+      <button class="btn" id="chatRecBtn" onclick="chatRecToggle()" style="background:#c0392b;color:#fff;font-weight:bold;min-width:150px;padding:10px 14px;">🎙 Записать голос</button>
+      <label class="lbl-file" for="voiceFile" title="Голосовое с диктофона (файл)" style="background:#95a5a6;font-size:12px;padding:6px 9px;">📁 с диктофона</label>
       <input type="file" id="voiceFile" accept="audio/*" onchange="sendVoiceFile(this.files[0])">
       <label class="lbl-file" for="chatFile">📎 Файл</label>
       <input type="file" id="chatFile" accept="image/*,video/*,audio/*">
@@ -620,8 +623,8 @@
     </div>
     <div id="dmRow">
       <input id="dmText" placeholder="Сообщение...">
-      <button class="btn" id="dmRecBtn" onclick="dmRecToggle()" style="background:#c0392b;color:#fff;" title="Записать голосовое">🎙</button>
-      <label class="lbl-file lbl-voice" for="dmVoice" title="Голосовое с диктофона">📁🎙</label>
+      <button class="btn" id="dmRecBtn" onclick="dmRecToggle()" style="background:#c0392b;color:#fff;font-weight:bold;min-width:150px;padding:10px 14px;">🎙 Записать голос</button>
+      <label class="lbl-file" for="dmVoice" title="Голосовое с диктофона (файл)" style="background:#95a5a6;font-size:12px;padding:6px 9px;">📁 с диктофона</label>
       <input type="file" id="dmVoice" accept="audio/*" style="display:none" onchange="sendDmVoice(this.files[0])">
       <button class="btn btn-chat" onclick="sendDmMsg()">Отправить</button>
       <button class="btn" onclick="closeDm()">Назад</button>
@@ -2637,6 +2640,49 @@ function dmStopRec(silent) {
   }
   dmRecBtnText('🎙');
 }
+/* Общий микрофонный рекордер: одна логика для диалога и чатов */
+function micRecorder(onDone, onText, setRec) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert('Запись не поддерживается на этом устройстве (нужен Safari 14.3+ или свежий Chrome). Используйте кнопку «с диктофона»');
+    return;
+  }
+  onText('⏳ Микрофон...');
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+    const chunks = [];
+    let rec;
+    try { rec = new MediaRecorder(stream); }
+    catch(e) {
+      try { rec = new MediaRecorder(stream, { mimeType: 'audio/webm' }); }
+      catch(e2) { onText('🎙'); alert('Запись не поддерживается на этом устройстве'); return; }
+    }
+    rec.ondataavailable = function(e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function() {
+      stream.getTracks().forEach(function(t){ t.stop(); });
+      clearInterval(timer);
+      onText('🎙');
+      if (rec._silent) return;
+      const secs = Math.round((nowMs() - start) / 1000);
+      if (secs < 1) { alert('Запись слишком короткая'); return; }
+      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+      const ext = (rec.mimeType || '').indexOf('mp4') >= 0 ? 'm4a' : 'webm';
+      onDone(new File([blob], 'голосовое-' + fmtDT(nowMs()).replace(/[.: ]/g, '-') + '.' + ext,
+        { type: blob.type || 'audio/webm' }));
+    };
+    rec.start();
+    if (setRec) setRec(rec);
+    const start = nowMs();
+    let left = 60;
+    onText('⏹ Стоп · ' + left + ' сек');
+    const timer = setInterval(function() {
+      left--;
+      if (left <= 0) rec.stop();
+      else onText('⏹ Стоп · ' + left + ' сек');
+    }, 1000);
+  }).catch(function() {
+    onText('🎙');
+    alert('Микрофон недоступен: разрешите доступ (значок замка в адресной строке)');
+  });
+}
 function dmRecToggle() {
   if (dmRec && dmRec.state === 'recording') { dmStopRec(false); return; }
   if (dmRec && dmRec.state === 'inactive') dmRec = null;
@@ -2644,45 +2690,16 @@ function dmRecToggle() {
   const u = getUser();
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
   if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert('Запись не поддерживается на этом устройстве — используйте 📁🎙 (файл с диктофона)');
-    return;
-  }
-  dmRecBtnText('⏳ Микрофон...');
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
-    dmRecChunks = [];
-    try { dmRec = new MediaRecorder(stream); }
-    catch(e) {
-      try { dmRec = new MediaRecorder(stream, { mimeType: 'audio/webm' }); }
-      catch(e2) { dmRecBtnText('🎙'); alert('Запись не поддерживается на этом устройстве'); return; }
-    }
-    dmRec.ondataavailable = function(e) { if (e.data && e.data.size) dmRecChunks.push(e.data); };
-    dmRec.onstop = function() {
-      stream.getTracks().forEach(function(t){ t.stop(); });
-      dmRecBtnText('🎙');
-      if (dmRecTimer) { clearInterval(dmRecTimer); dmRecTimer = null; }
-      if (dmRec._silent) return;
-      const secs = Math.round((nowMs() - dmRecStart) / 1000);
-      if (secs < 1) { alert('Запись слишком короткая'); return; }
-      const blob = new Blob(dmRecChunks, { type: dmRec.mimeType || 'audio/webm' });
-      const ext = (dmRec.mimeType || '').indexOf('mp4') >= 0 ? 'm4a' : 'webm';
-      const file = new File([blob], 'голосовое-' + fmtDT(nowMs()).replace(/[.: ]/g, '-') + '.' + ext,
-        { type: blob.type || 'audio/webm' });
-      sendDmVoice(file);
-    };
-    dmRec.start();
-    dmRecStart = nowMs();
-    let left = 60;
-    dmRecBtnText('⏹ Стоп · ' + left + ' сек');
-    dmRecTimer = setInterval(function() {
-      left--;
-      if (left <= 0) { dmStopRec(false); }
-      else { dmRecBtnText('⏹ Стоп · ' + left + ' сек'); }
-    }, 1000);
-  }).catch(function() {
-    dmRecBtnText('🎙');
-    alert('Микрофон недоступен. Разрешите доступ (значок замка в адресной строке)');
-  });
+  micRecorder(function(file) { sendDmVoice(file); }, dmRecBtnText, function(r) { dmRec = r; });
+}
+function chatRecBtnText(t) { var b = document.getElementById('chatRecBtn'); if (b) b.textContent = t; }
+var chatRec = null;
+function chatRecToggle() {
+  if (chatRec && chatRec.state === 'recording') { chatRec.stop(); chatRec = null; return; }
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+  micRecorder(function(file) { sendVoiceFile(file); }, chatRecBtnText, function(r) { chatRec = r; });
 }
 function closeDm() {
   dmStopRec(true);
