@@ -5,7 +5,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Свободная рампа</title>
-<link rel="icon" href="data:,">
 <meta name="description" content="Свободная Рампа — сайт для водителей: точки приёмки, очереди на рампах, чаты, рация и кто рядом.">
 <meta name="keywords" content="Свободная рампа, монитор очередей, точки приёмки, приёмка, водители">
  <style>
@@ -188,10 +187,28 @@
   max-height: none !important;
 }
 @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  /* ---------- ПРОФИЛЬ И АВАТАРКИ ---------- */
+  .havatar { width:32px;height:32px;border-radius:50%;background:#27ae60;color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-weight:bold;
+    cursor:pointer;overflow:hidden;flex-shrink:0;border:2px solid #fff;
+    box-shadow:0 1px 4px rgba(0,0,0,.3);font-size:15px;vertical-align:middle; }
+  .havatar img { width:100%;height:100%;object-fit:cover;display:block; }
+  .avcircle { display:inline-flex;align-items:center;justify-content:center;border-radius:50%;
+    overflow:hidden;flex-shrink:0;vertical-align:middle;color:#fff;font-weight:bold; }
+  .avcircle img { width:100%;height:100%;object-fit:cover;display:block; }
+  .profrow { display:flex;align-items:center;gap:14px;margin:10px 0;flex-wrap:wrap; }
+  .avbig { width:84px;height:84px;border-radius:50%;background:#27ae60;color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;
+    overflow:hidden;flex-shrink:0; }
+  .avbig img { width:100%;height:100%;object-fit:cover;display:block; }
+  .profcol { display:flex;flex-direction:column;gap:6px; }
+  .drvline { font-size:12px;color:#666; }
 </style>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<link rel="icon" href="data:,">
 </head>
  <style>
   .garland { position: absolute; top: 46px; left: 0; width: 100%; z-index: 9998; pointer-events: none; }
@@ -257,6 +274,7 @@
 <body>
 <header>
   <span class="ttl">🚚 Свободная рампа</span>
+  <span class="havatar" id="myAvatar" onclick="openProfile()" title="Мой профиль: аватар, машина, что возите">👤</span>
   <span class="hname"><input id="name" placeholder="Ваше имя" size="10" title="Нажмите, чтобы изменить имя"></span>
   <span class="saved" id="savedHint"></span>
   <span class="hfilters">
@@ -271,7 +289,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v39</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v40</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -460,6 +478,35 @@
     <div id="rateLabel" style="font-size:13px; color:#8e44ad; min-height:18px; margin-bottom:8px;"></div>
     <button class="btn btn-out" onclick="submitRate()">Отправить оценку</button>
     <button class="btn" onclick="skipRate()">Без оценки</button>
+  </div>
+</div>
+
+<!-- Профиль пользователя -->
+<div id="profileModal" class="modal">
+  <div class="box" style="max-width:430px;">
+    <b>👤 Мой профиль</b>
+    <div class="profrow">
+      <div class="avbig" id="profAvatar">👤</div>
+      <div class="profcol">
+        <label class="lbl-file" for="avInput" style="margin:0">📷 Выбрать фото</label>
+        <input type="file" id="avInput" accept="image/*" style="display:none" onchange="pickAvatar(this)">
+        <button class="btn" onclick="dropAvatar()">Убрать фото</button>
+      </div>
+    </div>
+    <div id="profReg" style="font-size:13px;color:#777;margin:2px 0 10px;"></div>
+    <label>Машина</label>
+    <input id="profCar" placeholder="Например: ГАЗель NEXT, тент">
+    <label>Что возите</label>
+    <input id="profCargo" placeholder="Например: зерно, щебень, мебель">
+    <div style="margin-top:4px;">
+      <label class="lbl-file" for="carInput" style="margin:0">🚚 Фото машины</label>
+      <input type="file" id="carInput" accept="image/*" style="display:none" onchange="pickCarPhoto(this)">
+      <div id="carPrev" style="display:none;margin-top:8px;"><img id="carImg" style="max-width:100%;border-radius:10px" alt="Фото машины"></div>
+      <button class="btn" id="carDrop" onclick="dropCarPhoto()" style="display:none;margin-top:6px;">Убрать фото машины</button>
+    </div>
+    <div id="profErr" class="err" style="display:none;"></div>
+    <button class="btn btn-in" onclick="saveProfile()">Сохранить</button>
+    <button class="btn" onclick="closeProfile()">Закрыть</button>
   </div>
 </div>
 
@@ -1512,7 +1559,7 @@ function renderMsgs(msgs) {
       }
     }
     html += '<div class="msg" data-idx="'+idx+'">'+
-            '<span class="who">'+esc(m.user)+':</span>'+
+            avChip(m.user, 22)+'<span class="who">'+esc(m.user)+':</span>'+
             roleBadge(m.role, true)+' '+
             esc(m.text)+'<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
   });
@@ -1708,6 +1755,154 @@ function sendChat() {
   }
 }
 
+/* ---------- ПРОФИЛЬ И АВАТАРКИ ---------- */
+var AV_COLORS = ['#16a085','#2980b9','#8e44ad','#d35400','#c0392b','#27ae60','#7f8c8d','#f39c12'];
+var AVATAR_DATA = '';      /* мой аватар (dataURI) — черновик в окне профиля */
+var CAR_PHOTO_DATA = '';   /* фото машины — черновик */
+var ME_PROFILE = null;
+
+function fmtDateOnly(ms) {
+  const d = new Date(ms);
+  const p = function(n){ return n < 10 ? '0'+n : n; };
+  return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear();
+}
+function avColorIdx(name) {
+  let h = 0; const t = String(name || '?');
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+  return h % AV_COLORS.length;
+}
+function userByName(name) {
+  const nm = String(name || '').toLowerCase();
+  for (let i = 0; i < USERS.length; i++)
+    if (String(USERS[i].name || '').toLowerCase() === nm) return USERS[i];
+  return null;
+}
+function userByPhone(ph) {
+  if (!ph) return null;
+  for (let i = 0; i < USERS.length; i++) if (USERS[i].phone === ph) return USERS[i];
+  return null;
+}
+/* кружок аватарки: фото, а без фото — цветной круг с первой буквой имени */
+function avChip(name, sz) {
+  const size = sz || 22;
+  const u = userByName(name);
+  const av = u && u.avatar;
+  if (av) {
+    return '<span class="avcircle" style="width:'+size+'px;height:'+size+'px;">'+
+      '<img src="'+av+'" alt=""></span>';
+  }
+  return '<span class="avcircle" style="width:'+size+'px;height:'+size+'px;'+
+    'font-size:'+Math.round(size*0.5)+'px;background:'+AV_COLORS[avColorIdx(name)]+';">'+
+    esc(String(name || '?').charAt(0).toUpperCase())+'</span>';
+}
+function carCargoLine(name) {
+  const u = userByName(name);
+  if (!u) return '';
+  let s = '';
+  if (u.car) s += esc(u.car);
+  if (u.cargo) s += (s ? ' · ' : '') + 'возит: ' + esc(u.cargo);
+  return s ? '<span class="drvline">' + s + '</span>' : '';
+}
+function loadProfile() {
+  updateMyAvatar();
+  refreshUsers(function() {
+    const me = userByPhone(USER_PHONE);
+    if (me) {
+      ME_PROFILE = me;
+      if (me.avatar) localStorage.setItem('mq_avatar', me.avatar);
+      updateMyAvatar();
+    }
+  });
+}
+function updateMyAvatar() {
+  const box = document.getElementById('myAvatar');
+  if (!box) return;
+  const u = getUser();
+  if (!u.name) { box.textContent = '👤'; box.style.background = '#7f8c8d'; return; }
+  const me = userByName(u.name) || ME_PROFILE;
+  const av = (me && me.avatar) || localStorage.getItem('mq_avatar') || '';
+  if (av) {
+    box.innerHTML = '<img src="'+av+'" alt="">';
+    box.style.background = '#27ae60';
+  } else {
+    box.textContent = u.name.charAt(0).toUpperCase();
+    box.style.background = AV_COLORS[avColorIdx(u.name)];
+  }
+}
+function openProfile() {
+  const u = getUser();
+  if (!u.name) { alert('Сначала впишите имя в шапке сайта'); return; }
+  const me = userByName(u.name) || ME_PROFILE || {};
+  $('profCar').value = me.car || '';
+  $('profCargo').value = me.cargo || '';
+  AVATAR_DATA = me.avatar || localStorage.getItem('mq_avatar') || '';
+  CAR_PHOTO_DATA = me.carPhoto || '';
+  $('profAvatar').innerHTML = AVATAR_DATA
+    ? '<img src="'+AVATAR_DATA+'" alt="">' : '👤';
+  const cv = $('carPrev');
+  if (CAR_PHOTO_DATA) {
+    $('carImg').src = CAR_PHOTO_DATA;
+    cv.style.display = 'block';
+    $('carDrop').style.display = 'inline-block';
+  } else {
+    cv.style.display = 'none';
+    $('carDrop').style.display = 'none';
+  }
+  $('profReg').textContent = me.ts ? 'На сайте с ' + fmtDateOnly(me.ts) : '';
+  $('profErr').style.display = 'none';
+  $('profileModal').style.display = 'flex';
+}
+function closeProfile() { $('profileModal').style.display = 'none'; }
+function pickAvatar(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  compressImage(f, 128, function(p) {
+    AVATAR_DATA = 'data:image/jpeg;base64,' + p.data;
+    $('profAvatar').innerHTML = '<img src="'+AVATAR_DATA+'" alt="">';
+  });
+  input.value = '';
+}
+function dropAvatar() {
+  AVATAR_DATA = '';
+  $('profAvatar').textContent = '👤';
+}
+function pickCarPhoto(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  compressImage(f, 480, function(p) {
+    CAR_PHOTO_DATA = 'data:image/jpeg;base64,' + p.data;
+    $('carImg').src = CAR_PHOTO_DATA;
+    $('carPrev').style.display = 'block';
+    $('carDrop').style.display = 'inline-block';
+  });
+  input.value = '';
+}
+function dropCarPhoto() {
+  CAR_PHOTO_DATA = '';
+  $('carPrev').style.display = 'none';
+  $('carDrop').style.display = 'none';
+}
+function saveProfile() {
+  const u = getUser();
+  if (!USER_PHONE) { alert('Сначала зарегистрируйтесь — укажите номер телефона'); return; }
+  const data = {
+    car: $('profCar').value.trim().slice(0, 120),
+    cargo: $('profCargo').value.trim().slice(0, 160)
+  };
+  if (AVATAR_DATA) data.avatar = AVATAR_DATA;
+  if (CAR_PHOTO_DATA) data.carPhoto = CAR_PHOTO_DATA;
+  db.collection('users').doc(USER_PHONE).set(data, { merge: true }).then(function() {
+    if (AVATAR_DATA) localStorage.setItem('mq_avatar', AVATAR_DATA);
+    else localStorage.removeItem('mq_avatar');
+    updateMyAvatar();
+    refreshUsers(function() { updateMyAvatar(); });
+    $('profileModal').style.display = 'none';
+  }).catch(function(e) {
+    $('profErr').textContent = 'Ошибка сохранения: ' + (e && e.message ? e.message : e);
+    $('profErr').style.display = 'block';
+  });
+}
+
 /* ---------- РАЦИЯ ---------- */
 var radioOpen = false;
 var radioQueue = [], radioPlaying = false;
@@ -1823,7 +2018,7 @@ function renderRadioMsg(m) {
   const id = driveId(m.fileUrl || '');
   const row = document.createElement('div');
   row.className = 'rmsg' + (m.user === me ? ' mine' : '') + (id ? ' clickable' : '');
-  row.innerHTML = '<span class="who">'+esc(m.user||'')+'</span>'+
+  row.innerHTML = avChip(m.user, 20)+'<span class="who">'+esc(m.user||'')+'</span>'+
     (id ? '<span class="replay" title="Прослушать">▶</span>' : '')+
     '<span class="when">'+fmtDT(m.time)+'</span>';
   if (id) {
@@ -2101,7 +2296,9 @@ function scanDrivers() {
       }
       $('drvList').innerHTML = found.map(function(d) {
         return '<div class="drvitem" onclick="openDm(\''+esc(d.user)+'\')">'+
-          '<span><b>'+esc(d.user)+'</b></span>'+
+          '<span style="display:inline-flex;align-items:center;gap:8px;min-width:0">'+
+          avChip(d.user, 30)+
+          '<span><b>'+esc(d.user)+'</b>'+carCargoLine(d.user)+'</span></span>'+
           '<span style="color:#2980b9;font-weight:bold">'+d.dist+' км</span></div>';
       }).join('');
     });
@@ -2144,7 +2341,7 @@ function openDm(peer) {
         prefetchAudio(driveId(m.fileUrl));
       }
       return '<div class="msg" data-idx="'+idx+'" style="'+(mine?'background:#e8f6ee; margin-left:40px;':'')+'">'+
-        '<span class="who">'+esc(m.from)+':</span> '+esc(m.text)+
+        avChip(m.from, 22)+'<span class="who">'+esc(m.from)+':</span> '+esc(m.text)+
         '<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
     }).join('') || '<i>Сообщений пока нет</i>';
     $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
@@ -2613,6 +2810,8 @@ function boot() {
   setInterval(loadMyEvents, 30000);
   initReg();
   refreshUsers();
+  loadProfile();
+  setInterval(function() { refreshUsers(function() { updateMyAvatar(); }); }, 120000);
 }
 $('radioRadius').addEventListener('change', markMeOnline);
 boot();
@@ -2911,6 +3110,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v39");</script>
+<script>console.log("Свободная рампа — версия v38");</script>
 </body>
 </html>
