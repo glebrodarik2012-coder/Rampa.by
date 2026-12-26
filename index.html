@@ -309,7 +309,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v47</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v48</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -537,7 +537,7 @@
 <!-- Карточка профиля другого человека -->
 <div id="userCardModal" class="modal">
   <div class="box" style="max-width:430px;">
-    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap;">
       <div class="avbig" id="ucAvatar">&#128100;</div>
       <div style="min-width:0;">
         <b id="ucName" style="font-size:17px;"></b><span id="ucRole"></span>
@@ -620,7 +620,8 @@
     </div>
     <div id="dmRow">
       <input id="dmText" placeholder="Сообщение...">
-      <label class="lbl-file lbl-voice" for="dmVoice" title="Голосовое">🎙</label>
+      <button class="btn" id="dmRecBtn" onclick="dmRecToggle()" style="background:#c0392b;color:#fff;" title="Записать голосовое">🎙</button>
+      <label class="lbl-file lbl-voice" for="dmVoice" title="Голосовое с диктофона">📁🎙</label>
       <input type="file" id="dmVoice" accept="audio/*" style="display:none" onchange="sendDmVoice(this.files[0])">
       <button class="btn btn-chat" onclick="sendDmMsg()">Отправить</button>
       <button class="btn" onclick="closeDm()">Назад</button>
@@ -891,8 +892,7 @@ function doRegister() {
       let taken = false, takenBy = '';
       q.forEach(function(d){ if (d.id !== phone) { taken = true; takenBy = d.id; } });
       if (taken) {
-        $('regErr').textContent = 'Имя «' + name + '» уже зарегистрировано на номер ···' + takenBy.slice(-4) +
-          '. Если это ваш старый аккаунт — впишите в поле «Номер телефона» тот самый номер, и вы вернётесь в свой профиль. Либо выберите другое имя.';
+        $('regErr').textContent = 'Имя «' + name + '» уже занято. Если это ваш старый аккаунт — впишите в поле «Номер телефона» тот самый номер, и вы вернётесь в свой профиль. Либо выберите другое имя.';
         return;
       }
       const data = { name: name, role: role, phone: phone, ts: nowMs() };
@@ -997,7 +997,9 @@ function getUser() {
   return { name: localStorage.getItem('mq_name') || $('name').value.trim(),
            role: USER_ROLE || 'driver', phone: USER_PHONE };
 }
-function isAdmin() { return ADMIN_NAMES.indexOf(getUser().name) >= 0; }
+function isAdmin() { var n = (getUser().name || '').toLowerCase();
+  for (var i = 0; i < ADMIN_NAMES.length; i++) if (ADMIN_NAMES[i].toLowerCase() === n) return true;
+  return false; }
 
 /* ---------- Точка приёмщика ---------- */
 function openPickPoint() {
@@ -1934,7 +1936,6 @@ function openProfile() {
     $('carDrop').style.display = 'none';
   }
   var reg = me.ts ? 'На сайте с ' + fmtDateOnly(me.ts) : '';
-  reg += (reg ? ' · ' : '') + 'вы вошли как ···' + String(USER_PHONE || '').slice(-4);
   $('profReg').textContent = reg;
   $('profErr').style.display = 'none';
   $('profileModal').style.display = 'flex';
@@ -1956,8 +1957,7 @@ function fillUserCard(u) {
   $('ucName').textContent = nm;
   $('ucRole').innerHTML = u && u.role ? ' ' + roleBadge(u.role, false) : '';
   var reg = u && u.ts ? 'На сайте с ' + fmtDateOnly(u.ts) : '';
-  if (u && u._id) reg += (reg ? ' · ' : '') + 'тел ···' + String(u._id).replace(/\D/g,'').slice(-4);
-  $('ucReg').textContent = reg;
+    $('ucReg').textContent = reg;
   const av = u && u.avatar;
   if (av) {
     $('ucAvatar').innerHTML = '<img src="' + av + '" alt="">';
@@ -2626,7 +2626,66 @@ function sendDmMsg() {
   db.collection('dm').add({ from: u.name, to: activePeer, text: text, time: nowMs() })
     .catch(function(err){ alert('Ошибка: '+err); });
 }
+/* ---------- Запись голосового прямо в диалоге ---------- */
+var dmRec = null, dmRecChunks = [], dmRecTimer = null, dmRecStart = 0;
+function dmRecBtnText(t) { var b = document.getElementById('dmRecBtn'); if (b) b.textContent = t; }
+function dmStopRec(silent) {
+  if (dmRecTimer) { clearInterval(dmRecTimer); dmRecTimer = null; }
+  if (dmRec && dmRec.state === 'recording') {
+    dmRec._silent = silent;
+    try { dmRec.stop(); } catch(e){}
+  }
+  dmRecBtnText('🎙');
+}
+function dmRecToggle() {
+  if (dmRec && dmRec.state === 'recording') { dmStopRec(false); return; }
+  if (dmRec && dmRec.state === 'inactive') dmRec = null;
+  if (!activePeer) return;
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert('Запись не поддерживается на этом устройстве — используйте 📁🎙 (файл с диктофона)');
+    return;
+  }
+  dmRecBtnText('⏳ Микрофон...');
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+    dmRecChunks = [];
+    try { dmRec = new MediaRecorder(stream); }
+    catch(e) {
+      try { dmRec = new MediaRecorder(stream, { mimeType: 'audio/webm' }); }
+      catch(e2) { dmRecBtnText('🎙'); alert('Запись не поддерживается на этом устройстве'); return; }
+    }
+    dmRec.ondataavailable = function(e) { if (e.data && e.data.size) dmRecChunks.push(e.data); };
+    dmRec.onstop = function() {
+      stream.getTracks().forEach(function(t){ t.stop(); });
+      dmRecBtnText('🎙');
+      if (dmRecTimer) { clearInterval(dmRecTimer); dmRecTimer = null; }
+      if (dmRec._silent) return;
+      const secs = Math.round((nowMs() - dmRecStart) / 1000);
+      if (secs < 1) { alert('Запись слишком короткая'); return; }
+      const blob = new Blob(dmRecChunks, { type: dmRec.mimeType || 'audio/webm' });
+      const ext = (dmRec.mimeType || '').indexOf('mp4') >= 0 ? 'm4a' : 'webm';
+      const file = new File([blob], 'голосовое-' + fmtDT(nowMs()).replace(/[.: ]/g, '-') + '.' + ext,
+        { type: blob.type || 'audio/webm' });
+      sendDmVoice(file);
+    };
+    dmRec.start();
+    dmRecStart = nowMs();
+    let left = 60;
+    dmRecBtnText('⏹ Стоп · ' + left + ' сек');
+    dmRecTimer = setInterval(function() {
+      left--;
+      if (left <= 0) { dmStopRec(false); }
+      else { dmRecBtnText('⏹ Стоп · ' + left + ' сек'); }
+    }, 1000);
+  }).catch(function() {
+    dmRecBtnText('🎙');
+    alert('Микрофон недоступен. Разрешите доступ (значок замка в адресной строке)');
+  });
+}
 function closeDm() {
+  dmStopRec(true);
   if (dmUnsub) { dmUnsub(); dmUnsub = null; }
   activePeer = null;
   $('dmModal').style.display = 'none';
