@@ -156,6 +156,17 @@
              margin: 6px 0; cursor: pointer; }
   .drvitem:hover { background: #eaf2f8; }
   #dmMsgs { flex: 1; overflow-y: auto; margin: 10px 0; font-size: 14px; min-height: 200px; }
+#dmMsgs { display: flex; flex-direction: column; gap: 6px; }
+#dmMsgs > i { align-self: center; color: #888; }
+.dmrow { display: flex; align-items: flex-end; gap: 8px; }
+.dmrow.mine { flex-direction: row-reverse; }
+.dmcol { max-width: 78%; min-width: 0; }
+.dmrow.mine .dmcol { text-align: right; }
+.dmname { font-size: 12px; color: #7a8390; margin: 0 4px 2px; text-align: left; }
+.dmbub { display: inline-block; max-width: 100%; padding: 7px 11px; border-radius: 14px; background: #eef3f8; text-align: left; word-break: break-word; }
+.dmrow.mine .dmbub { background: #d9f2e3; }
+.dmbub .filelink { display: block; margin-top: 2px; }
+.dmbub audio { width: 100%; max-width: 240px; margin-top: 4px; display: block; }
   #dmRow { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
   #dmText { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
   .carsbox { text-align: center; }
@@ -297,7 +308,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v44</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v45</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -504,16 +515,16 @@
     <div id="profReg" style="font-size:13px;color:#777;margin:2px 0 10px;"></div>
     <label>Машина</label>
     <input id="profCar" placeholder="Например: ГАЗель NEXT, тент">
-    <label>Что возите</label>
-    <input id="profCargo" placeholder="Например: зерно, щебень, мебель">
-    <label>Описание</label>
-    <input id="profAbout" placeholder="Коротко о себе: график, направление, пожелания">
     <div style="margin-top:4px;">
       <label class="lbl-file" for="carInput" style="margin:0">🚚 Фото машины</label>
       <input type="file" id="carInput" accept="image/*" style="display:none" onchange="pickCarPhoto(this)">
       <div id="carPrev" style="display:none;margin-top:8px;"><img id="carImg" style="max-width:100%;border-radius:10px" alt="Фото машины"></div>
       <button class="btn" id="carDrop" onclick="dropCarPhoto()" style="display:none;margin-top:6px;">Убрать фото машины</button>
     </div>
+    <label>Что возите</label>
+    <input id="profCargo" placeholder="Например: зерно, щебень, мебель">
+    <label>Описание</label>
+    <input id="profAbout" placeholder="Коротко о себе: график, направление, пожелания">
     <div id="profErr" class="err" style="display:none;"></div>
     <div id="profOk" style="display:none;color:#1e8449;font-size:13px;margin:4px 0;">&#9989; Сохранено</div>
     <button class="btn btn-in" onclick="saveProfile()">Сохранить</button>
@@ -852,8 +863,27 @@ function doRegister() {
   $('regErr').textContent = 'Проверяем...';
   db.collection('users').doc(phone).get().then(function(docPhone) {
     if (docPhone.exists) {
-      $('regErr').textContent = 'Этот номер уже зарегистрирован (имя «' +
-        (docPhone.data().name || '') + '»). Просто впишите своё имя в шапке сайта.';
+      const exName = docPhone.data().name || '?';
+      const okEnter = confirm('Этот номер уже зарегистрирован на сайте под именем «' + exName + '».\n\n' +
+        'OK — войти под этим аккаунтом (имя и профиль останутся прежними)\n' +
+        'Отмена — ввести другой номер');
+      if (okEnter) {
+        localStorage.setItem('mq_name', exName);
+        localStorage.setItem('mq_phone', phone);
+        localStorage.setItem('mq_role', docPhone.data().role || 'driver');
+        USER_PHONE = phone;
+        USER_ROLE = docPhone.data().role || 'driver';
+        $('name').value = exName;
+        $('regModal').style.display = 'none';
+        updateAuthUi();
+        watchMe();
+        refreshUsers();
+        startDmWatch();
+      } else {
+        $('regErr').textContent = 'Этот номер уже занят. Введите другой номер телефона.';
+        $('regPhone').value = '';
+        $('regPhone').focus();
+      }
       return;
     }
     return db.collection('users').where('name','==',name).limit(5).get().then(function(q) {
@@ -2543,10 +2573,13 @@ function openDm(peer) {
         prefetchAudio(driveId(m.fileUrl));
       }
       const jn = jsStr(m.from);
-      return '<div class="msg" data-idx="'+idx+'" style="'+(mine?'background:#e8f6ee; margin-left:40px;':'')+'">'+
-        '<span class="clickuser" onclick="openUserCard(\''+jn+'\')">'+avChip(m.from, 22)+'</span>'+
-        '<span class="who clickuser" onclick="openUserCard(\''+jn+'\')">'+esc(m.from)+':</span> '+esc(m.text)+
-        '<span class="when">'+fmtDT(m.time)+'</span>'+media+'</div>';
+      return '<div class="dmrow'+(mine?' mine':'')+'">'+
+        '<span class="clickuser" onclick="openUserCard(\''+jn+'\')">'+avChip(m.from, 30)+'</span>'+
+        '<div class="dmcol">'+
+          '<div class="dmname">'+esc(m.from)+(mine?' (вы)':'')+' · <span class="when">'+fmtDT(m.time)+'</span></div>'+
+          '<div class="msg dmbub" data-idx="'+idx+'">'+(m.text?esc(m.text):'')+((m.text&&media)?' ':'')+media+'</div>'+
+        '</div>'+
+      '</div>';
     }).join('') || '<i>Сообщений пока нет</i>';
     $('dmMsgs').scrollTop = $('dmMsgs').scrollHeight;
   });
@@ -3316,6 +3349,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v44");</script>
+<script>console.log("Свободная рампа — версия v45");</script>
 </body>
 </html>
