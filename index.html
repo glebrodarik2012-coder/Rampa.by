@@ -82,6 +82,8 @@
                         max-width: none; padding: 0; }
   .err { background: #fff; border-left: 4px solid #e74c3c; padding: 12px; margin: 12px 16px; border-radius: 8px; }
   #userCardModal { z-index: 10100; }
+#dmReqModal { z-index: 10500; }
+#dmReqModal .btn { margin-top: 4px; }
   .modal { display: none; position: fixed; z-index: 9999; left: 0; top: 0;
            width: 100%; height: 100%; background: rgba(0,0,0,.45);
            align-items: center; justify-content: center; }
@@ -295,7 +297,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v43</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v44</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -614,6 +616,23 @@
   </div>
 </div>
 
+
+    <!-- Входящий диалог: «вам пишет…» -->
+    <div id="dmReqModal" class="modal">
+      <div class="box" style="max-width:340px;">
+        <b>📩 Вам пишут в диалог</b>
+        <div style="display:flex;align-items:center;gap:12px;margin:12px 0 4px;">
+          <span id="drqAva"></span>
+          <span style="min-width:0;">
+            <b id="drqName" style="display:block;"></b>
+            <span id="drqText" style="color:#555;font-size:13px;display:block;word-break:break-word;"></span>
+          </span>
+        </div>
+        <button class="btn btn-chat" style="width:100%;" onclick="acceptDmReq()">✅ Принять диалог</button>
+        <button class="btn" style="width:100%;" onclick="declineDmReq()">Отклонить</button>
+      </div>
+    </div>
+
 <!-- Админ: баны и муты -->
 <div id="admModal" class="modal">
   <div class="box" style="max-width:380px;">
@@ -856,6 +875,7 @@ function doRegister() {
         updateAuthUi();
         watchMe();
         refreshUsers();
+        startDmWatch();
         if (role === 'receiver') setTimeout(openPickPoint, 400);
       });
     });
@@ -1926,6 +1946,8 @@ function fillUserCard(u) {
   $('ucErr').style.display = 'none';
 }
 function openUserCard(name) {
+  /* если открыта рация — закрываем её, чтобы карточка была видна сразу */
+  if ($('radioModal').style.display === 'flex') closeRadio();
   UC_PEER = String(name || '');
   const u = userByName(UC_PEER) || userByPhone(UC_PEER);
   fillUserCard(u);
@@ -2414,6 +2436,77 @@ function scanDrivers() {
   }, function() {
     $('drvList').textContent = 'Не удалось определить местоположение — разрешите геолокацию (значок замка в адресной строке)';
   }, { enableHighAccuracy: true, timeout: 10000 });
+}
+
+/* ---------- Входящие диалоги: «вам пишет…» ---------- */
+var DMREQ_QUEUE = [], DMREQ_PEER = null;
+var DM_SEEN = {};
+var dmWatchOn = false;
+function dmPing() {
+  try {
+    if (!window._dmCtx) window._dmCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const c = window._dmCtx;
+    if (c.state === 'suspended') c.resume();
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = 660; g.gain.value = 0.09;
+    o.connect(g); g.connect(c.destination);
+    o.start(); setTimeout(function(){ o.stop(); }, 220);
+    setTimeout(function() {
+      try {
+        const o2 = c.createOscillator(), g2 = c.createGain();
+        o2.type = 'sine'; o2.frequency.value = 880; g2.gain.value = 0.09;
+        o2.connect(g2); g2.connect(c.destination);
+        o2.start(); setTimeout(function(){ o2.stop(); }, 260);
+      } catch(e){}
+    }, 280);
+  } catch(e){}
+}
+function startDmWatch() {
+  if (!db || dmWatchOn) return;
+  const me = getUser().name;
+  if (!me) return;
+  dmWatchOn = true;
+  db.collection('dm').limit(300).onSnapshot(function(snap) {
+    const meNow = getUser().name;
+    if (!meNow) return;
+    snap.docChanges().forEach(function(ch) {
+      if (ch.type !== 'added') return;
+      const m = ch.doc.data() || {};
+      if (m.to !== meNow || m.from === meNow) return;
+      if (DM_SEEN[ch.doc.id]) return;
+      DM_SEEN[ch.doc.id] = 1;
+      /* диалог с этим человеком уже открыт на экране — не мешаем */
+      if ($('dmModal').style.display === 'flex' && activePeer === m.from) return;
+      /* слишком старые не будим (старше 5 минут) */
+      if (m.time && Date.now() - m.time > 300000) return;
+      DMREQ_QUEUE.push(m);
+      if ($('dmReqModal').style.display !== 'flex') showNextDmReq();
+    });
+  }, function(){ dmWatchOn = false; });
+}
+function showNextDmReq() {
+  const m = DMREQ_QUEUE.shift();
+  if (!m) { $('dmReqModal').style.display = 'none'; return; }
+  $('drqAva').innerHTML = avChip(m.from, 46);
+  $('drqName').textContent = m.from;
+  $('drqText').textContent = m.text
+    ? ('«' + String(m.text).slice(0, 80) + '»')
+    : (m.fileId ? 'голосовое сообщение' : 'хочет поговорить с вами');
+  DMREQ_PEER = m.from;
+  dmPing();
+  $('dmReqModal').style.display = 'flex';
+}
+function acceptDmReq() {
+  const p = DMREQ_PEER;
+  $('dmReqModal').style.display = 'none';
+  DMREQ_PEER = null;
+  if (p) openDm(p);
+  setTimeout(showNextDmReq, 400);
+}
+function declineDmReq() {
+  $('dmReqModal').style.display = 'none';
+  DMREQ_PEER = null;
+  setTimeout(showNextDmReq, 300);
 }
 
 /* ---------- Личные диалоги ---------- */
@@ -2922,6 +3015,8 @@ function boot() {
   initReg();
   refreshUsers();
   loadProfile();
+  /* следим за входящими диалогами */
+  startDmWatch();
   setInterval(function() { refreshUsers(function() { updateMyAvatar(); }); }, 120000);
 }
 $('radioRadius').addEventListener('change', markMeOnline);
@@ -3221,6 +3316,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v43");</script>
+<script>console.log("Свободная рампа — версия v44");</script>
 </body>
 </html>
