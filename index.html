@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Свободная рампа</title>
+<link rel="icon" href="data:,">
 <meta name="description" content="Свободная Рампа — сайт для водителей: точки приёмки, очереди на рампах, чаты, рация и кто рядом.">
 <meta name="keywords" content="Свободная рампа, монитор очередей, точки приёмки, приёмка, водители">
  <style>
@@ -270,7 +271,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v38</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v39</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -423,7 +424,7 @@
         <button class="btn btn-out" style="flex:1;" onclick="closeAdd()">Отмена</button>
         <button class="btn" style="flex:1;background:#16a34a;color:#fff;border:none;" onclick="submitPoint()">Добавить точку</button>
       </div>
-    </form>
+    </div>
   </div>
 </div>
 
@@ -2910,6 +2911,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v38");</script>
+<script>console.log("Свободная рампа — версия v39");</script>
 </body>
 </html>
