@@ -311,7 +311,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v49</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v50</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -402,8 +402,7 @@
       <button class="btn btn-cam" onclick="document.getElementById('camInput').click()">📸 Фото</button>
       <button class="btn btn-vid" onclick="document.getElementById('vidInput').click()">🎬 Видео</button>
       <button class="btn" id="chatRecBtn" onclick="chatRecToggle()" style="background:#c0392b;color:#fff;font-weight:bold;min-width:150px;padding:10px 14px;">🎙 Записать голос</button>
-      <label class="lbl-file" for="voiceFile" title="Голосовое с диктофона (файл)" style="background:#95a5a6;font-size:12px;padding:6px 9px;">📁 с диктофона</label>
-      <input type="file" id="voiceFile" accept="audio/*" onchange="sendVoiceFile(this.files[0])">
+      <input type="file" id="voiceFile" accept="audio/*" style="display:none" onchange="sendVoiceFile(this.files[0])">
       <label class="lbl-file" for="chatFile">📎 Файл</label>
       <input type="file" id="chatFile" accept="image/*,video/*,audio/*">
       <input type="file" id="camInput" accept="image/*" capture="environment">
@@ -624,7 +623,7 @@
     <div id="dmRow">
       <input id="dmText" placeholder="Сообщение...">
       <button class="btn" id="dmRecBtn" onclick="dmRecToggle()" style="background:#c0392b;color:#fff;font-weight:bold;min-width:150px;padding:10px 14px;">🎙 Записать голос</button>
-      <label class="lbl-file" for="dmVoice" title="Голосовое с диктофона (файл)" style="background:#95a5a6;font-size:12px;padding:6px 9px;">📁 с диктофона</label>
+      
       <input type="file" id="dmVoice" accept="audio/*" style="display:none" onchange="sendDmVoice(this.files[0])">
       <button class="btn btn-chat" onclick="sendDmMsg()">Отправить</button>
       <button class="btn" onclick="closeDm()">Назад</button>
@@ -2643,7 +2642,7 @@ function dmStopRec(silent) {
 /* Общий микрофонный рекордер: одна логика для диалога и чатов */
 function micRecorder(onDone, onText, setRec) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert('Запись не поддерживается на этом устройстве (нужен Safari 14.3+ или свежий Chrome). Используйте кнопку «с диктофона»');
+    alert('Запись не поддерживается на этом устройстве (нужен Safari 14.3+ или свежий Chrome).');
     return;
   }
   onText('⏳ Микрофон...');
