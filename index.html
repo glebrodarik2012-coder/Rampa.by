@@ -294,7 +294,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v41</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v42</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -513,6 +513,7 @@
     <div id="profOk" style="display:none;color:#1e8449;font-size:13px;margin:4px 0;">&#9989; Сохранено</div>
     <button class="btn btn-in" onclick="saveProfile()">Сохранить</button>
     <button class="btn" onclick="closeProfile()">Закрыть</button>
+    <button class="btn" onclick="logoutAccount()" style="background:#fff;color:#e74c3c;border:1px solid #e74c3c;">&#128682; Выйти (сменить пользователя)</button>
   </div>
 </div>
 
@@ -1875,11 +1876,18 @@ function openProfile() {
     cv.style.display = 'none';
     $('carDrop').style.display = 'none';
   }
-  $('profReg').textContent = me.ts ? 'На сайте с ' + fmtDateOnly(me.ts) : '';
+  var reg = me.ts ? 'На сайте с ' + fmtDateOnly(me.ts) : '';
+  reg += (reg ? ' · ' : '') + 'вы вошли как ···' + String(USER_PHONE || '').slice(-4);
+  $('profReg').textContent = reg;
   $('profErr').style.display = 'none';
   $('profileModal').style.display = 'flex';
 }
 function closeProfile() { $('profileModal').style.display = 'none'; }
+function logoutAccount() {
+  if (!confirm('Выйти и сменить пользователя на этом устройстве?')) return;
+  ['mq_phone','mq_name','mq_role','mq_avatar','mq_point'].forEach(function(k){ localStorage.removeItem(k); });
+  location.reload();
+}
 /* строка имени внутри атрибута onclick — с экранированием кавычек */
 function jsStr(s) {
   return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")
@@ -1890,7 +1898,9 @@ function fillUserCard(u) {
   const nm = UC_PEER || '';
   $('ucName').textContent = nm;
   $('ucRole').innerHTML = u && u.role ? ' ' + roleBadge(u.role, false) : '';
-  $('ucReg').textContent = u && u.ts ? 'На сайте с ' + fmtDateOnly(u.ts) : '';
+  var reg = u && u.ts ? 'На сайте с ' + fmtDateOnly(u.ts) : '';
+  if (u && u._id) reg += (reg ? ' · ' : '') + 'тел ···' + String(u._id).replace(/\D/g,'').slice(-4);
+  $('ucReg').textContent = reg;
   const av = u && u.avatar;
   if (av) {
     $('ucAvatar').innerHTML = '<img src="' + av + '" alt="">';
@@ -3204,6 +3214,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v41");</script>
+<script>console.log("Свободная рампа — версия v42");</script>
 </body>
 </html>
