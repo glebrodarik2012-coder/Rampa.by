@@ -1,4 +1,4 @@
-<!-- rebuild v60 -->
+<!-- rebuild v61 -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -381,7 +381,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v60</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v61</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1379,9 +1379,18 @@ function renderNameSug() {
       return nominatimSearch(q, cc, ql);
     }).catch(function(){ return []; }).then(function(ext) {
       if (myId !== NAME_SUG_SEQ) return;
-      const merged = pois.concat(ext || []);
+      const merged = pois.concat((ext || []).map(function(it) {
+        if (it.lng === undefined && it.lon !== undefined) it.lng = it.lon;
+        return it;
+      }));
       NAME_SUG_EXT = merged;
-      if (!merged.length) { sug.style.display = baseHtml ? 'block' : 'none'; return; }
+      if (!merged.length) {
+        sug.innerHTML = baseHtml +
+          '<div class="sugitem" style="cursor:default;background:#fff7e6;color:#8a6d3b;font-size:12px;">' +
+          'На карте пока не нашлось — попробуйте «Указать на карте» или уточните название</div>';
+        sug.style.display = 'block';
+        return;
+      }
       let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
       h2 += merged.map(function(it, i) {
         const parts = sugAddrParts(it);
@@ -1505,12 +1514,38 @@ function overpassName(q) {
 function nominatimSearch(q, cc, ql) {
   let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=ru&limit=8&q=' + encodeURIComponent(q);
   if (cc) url += '&countrycodes=' + cc;
-  return fetch(url).then(function(r) { return r.json(); }).then(function(arr) {
+  return fetch(url).then(function(r) {
+    if (!r.ok) throw new Error('nominatim ' + r.status);
+    return r.json();
+  }).then(function(arr) {
     if (!Array.isArray(arr)) arr = [];
     return arr.filter(function(it) {
       return (it.display_name || '').toLowerCase().indexOf(ql) >= 0;
     });
-  });
+  }).catch(function() { return photonSearch(q, ql); });
+}
+function photonSearch(q, ql) {
+  let url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=8&lang=ru';
+  try { if (map && map.getCenter) { const c = map.getCenter(); url += '&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4); } } catch(e) {}
+  return fetch(url).then(function(r) { return r.json(); }).then(function(d) {
+    const fs = (d && d.features) || [];
+    return fs.map(function(f) {
+      const pr = f.properties || {};
+      const parts = [pr.name, pr.city || pr.county, pr.state, pr.country].filter(Boolean);
+      const g = f.geometry && f.geometry.coordinates || [];
+      return {
+        display_name: parts.join(', '),
+        lat: String(g[1] !== undefined ? g[1] : ''),
+        lon: String(g[0] !== undefined ? g[0] : ''),
+        lng: String(g[0] !== undefined ? g[0] : ''),
+        class: pr.osm_key || '',
+        type: pr.osm_value || pr.osm_key || '',
+        _photon: true
+      };
+    }).filter(function(it) {
+      return (it.display_name || '').toLowerCase().indexOf(ql) >= 0;
+    });
+  }).catch(function() { return []; });
 }
 /* Телефон и часы работы с карты: Overpass (OpenStreetMap) */
 function fmtOH(oh) {
@@ -3851,6 +3886,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v57");</script>
+<script>console.log("Свободная рампа — версия v61");</script>
 </body>
 </html>
