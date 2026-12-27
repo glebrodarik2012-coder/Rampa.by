@@ -1,4 +1,4 @@
-<!-- rebuild v61 -->
+<!-- rebuild v62 -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -381,7 +381,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v61</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v62</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1350,9 +1350,9 @@ function renderNameSug() {
   const q = box.value.trim();
   const myId = ++NAME_SUG_SEQ;
   $('geoHint').textContent = '';
-  if (q.length < 2) { sug.style.display = 'none'; return; }
+  if (q.length < 1) { sug.style.display = 'none'; return; }
   const ql = q.toLowerCase();
-  /* свои точки — как раньше */
+  /* свои точки — вылезают с первой буквы, без Enter */
   const own = DATA.filter(function(p) {
     return (p.name || '').toLowerCase().indexOf(ql) >= 0;
   }).slice(0, 5);
@@ -1369,41 +1369,49 @@ function renderNameSug() {
   sug.style.display = html ? 'block' : 'none';
   /* места с карты: сначала организации (телефон и часы в комплекте), потом улицы и деревни */
   const cc = $('pCountry').value === 'Беларусь' ? 'by' : ($('pCountry').value === 'Россия' ? 'ru' : '');
+  if (q.length < 2) return; /* внешние сервисы спрашиваем со второй буквы — с одной буквы они вернут мусор со всей планеты */
   setTimeout(function() {
     if (myId !== NAME_SUG_SEQ) return;
     const baseHtml = html;
-    let pois = [];
-    overpassName(q).then(function(list) {
-      if (myId !== NAME_SUG_SEQ) return [];
-      pois = list || [];
-      return nominatimSearch(q, cc, ql);
-    }).catch(function(){ return []; }).then(function(ext) {
+    function showNone() {
       if (myId !== NAME_SUG_SEQ) return;
-      const merged = pois.concat((ext || []).map(function(it) {
-        if (it.lng === undefined && it.lon !== undefined) it.lng = it.lon;
-        return it;
-      }));
-      NAME_SUG_EXT = merged;
-      if (!merged.length) {
-        sug.innerHTML = baseHtml +
-          '<div class="sugitem" style="cursor:default;background:#fff7e6;color:#8a6d3b;font-size:12px;">' +
-          'На карте пока не нашлось — попробуйте «Указать на карте» или уточните название</div>';
-        sug.style.display = 'block';
-        return;
-      }
-      let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
-      h2 += merged.map(function(it, i) {
-        const parts = sugAddrParts(it);
-        const tag = it._phone ? ' <span style="color:#1e8449;font-size:11px">📞 телефон есть</span>' : '';
-        return '<div class="sugitem sugmap" onclick="pickMapSug(' + i + ')"><span class="sugicon">' + sugIcon(it.class, it.type) + '</span>' +
-          '<span class="sugmain"><b>' + esc(parts.name) + '</b>' + tag +
-          '<span class="sugsub">' + esc(parts.sub) + '</span></span></div>';
-      }).join('');
-      sug.innerHTML = baseHtml + h2;
+      sug.innerHTML = baseHtml +
+        '<div class="sugitem" style="cursor:default;background:#fff7e6;color:#8a6d3b;font-size:12px;">' +
+        'На карте пока не нашлось — попробуйте «Указать на карте» или уточните название</div>';
       sug.style.display = 'block';
-    });
-  }, 200);
+    }
+    try {
+      let done = false;
+      const t = setTimeout(function() {
+        if (!done && myId === NAME_SUG_SEQ) showNone();
+      }, 8000);
+      Promise.all([
+        Promise.resolve().then(function() { return overpassName(q); }).catch(function() { return []; }),
+        Promise.resolve().then(function() { return nominatimSearch(q, cc, ql); }).catch(function() { return []; })
+      ]).then(function(res) {
+        done = true; clearTimeout(t);
+        if (myId !== NAME_SUG_SEQ) return;
+        const merged = (res[0] || []).concat(res[1] || []).map(function(it) {
+          if (it.lng === undefined && it.lon !== undefined) it.lng = it.lon;
+          return it;
+        });
+        NAME_SUG_EXT = merged;
+        if (!merged.length) { showNone(); return; }
+        let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
+        h2 += merged.map(function(it, i) {
+          const parts = sugAddrParts(it);
+          const tag = it._phone ? ' <span style="color:#1e8449;font-size:11px">📞 телефон есть</span>' : '';
+          return '<div class="sugitem sugmap" onclick="pickMapSug(' + i + ')"><span class="sugicon">' + sugIcon(it.class, it.type) + '</span>' +
+            '<span class="sugmain"><b>' + esc(parts.name) + '</b>' + tag +
+            '<span class="sugsub">' + esc(parts.sub) + '</span></span></div>';
+        }).join('');
+        sug.innerHTML = baseHtml + h2;
+        sug.style.display = 'block';
+      }).catch(function() { done = true; clearTimeout(t); showNone(); });
+    } catch (e) { showNone(); }
+  }, 120);
 }
+
 function pickNameSug(i) {
   const sug = $('pNameSug');
   const p = NAME_SUG_OWN && NAME_SUG_OWN[i];
@@ -3886,6 +3894,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v61");</script>
+<script>console.log("Свободная рампа — версия v62");</script>
 </body>
 </html>
