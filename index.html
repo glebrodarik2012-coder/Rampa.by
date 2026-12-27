@@ -1,4 +1,4 @@
-<!-- rebuild v63: вкладка «Схема заезда» в чате -->
+<!-- rebuild v64: вкладка «Схема заезда» с картой-подложкой -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -390,7 +390,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v63</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v64</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -490,7 +490,7 @@ window.addEventListener('popstate', function() {
         <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
       </div>
       <canvas id="schemeCanvas" width="960" height="600"></canvas>
-      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте пальцем или мышью. «Здание» — обвести прямоугольником, «Заезд» — стрелкой. Схема уйдёт в чат картинкой — её увидят все.</div>
+      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Здание» — обвести прямоугольником, «Заезд» — стрелкой. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. Схема уйдёт в чат картинкой — её увидят все.</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
@@ -3927,9 +3927,9 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v63");</script>
+<script>console.log("Свободная рампа — версия v64");</script>
 <script>
-/* ═════════ Вкладка «Схема заезда» в чате (v63) ═════════
+/* ═════════ Вкладка «Схема заезда» в чате (v64) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
    отправляем в чат картинкой — её видят все участники чата.
    В чате «Идеи» вкладка схемы скрыта. */
@@ -3946,11 +3946,68 @@ function switchChatTab(tab) {
   var sp = document.getElementById('schemePane'); if (sp) sp.style.display = onMsg ? 'none' : 'block';
   var t1 = document.getElementById('tabMsgs'); if (t1) t1.className = onMsg ? 'rtab on' : 'rtab';
   var t2 = document.getElementById('tabScheme'); if (t2) t2.className = onMsg ? 'rtab' : 'rtab on';
-  if (!onMsg) setTimeout(schemeRedraw, 50);
+  if (!onMsg) setTimeout(function(){ schemeLoadBg(); schemeRedraw(); }, 50);
 }
 
 /* ---------- Рисовалка схемы ---------- */
 var SCHEME = { tool:'pen', color:'#2c3e50' };
+/* Подложка: кусок карты OpenStreetMap вокруг точки — рисуем поверх карты */
+var SCHEME_BG = { id: null, ready: false, img: null, loading: false };
+function schemeLoadBg() {
+  var p = null;
+  try { p = DATA.find(function(x){ return x.id === activePoint; }); } catch(e) {}
+  if (!p) return;
+  if (SCHEME_BG.id === p.id) { schemeRedraw(); return; }
+  var lat = parseFloat(p.lat), lng = parseFloat(p.lng);
+  if (isNaN(lat) || isNaN(lng) || (!lat && !lng)) {
+    SCHEME_BG.id = p.id; SCHEME_BG.ready = false; SCHEME_BG.img = null; SCHEME_BG.loading = false;
+    schemeRedraw(); return;
+  }
+  SCHEME_BG.loading = true; SCHEME_BG.id = p.id; SCHEME_BG.ready = false; SCHEME_BG.img = null;
+  schemeRedraw();
+  try {
+    var z = 17, n = Math.pow(2, z), cols = 5, rows = 3;
+    var xt = (lng + 180) / 360 * n;
+    var latR = lat * Math.PI / 180;
+    var yt = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
+    var xc = Math.floor(xt), yc = Math.floor(yt);
+    var px = (xt - xc) * 256, py = (yt - yc) * 256;
+    var W = cols * 256, H = rows * 256;
+    var offX = Math.round(W / 2 - px), offY = Math.round(H / 2 - py);
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var cx = cv.getContext('2d');
+    cx.fillStyle = '#eef2f6'; cx.fillRect(0, 0, W, H);
+    var loaded = 0, failed = 0, total = cols * rows, done = false;
+    function finish() {
+      if (done) return; done = true; SCHEME_BG.loading = false;
+      if (failed >= total) { SCHEME_BG.ready = false; SCHEME_BG.img = null; schemeRedraw(); return; }
+      cx.fillStyle = 'rgba(231,76,60,.22)'; cx.beginPath(); cx.arc(W/2, H/2, 36, 0, 6.28); cx.fill();
+      cx.fillStyle = '#e74c3c'; cx.beginPath(); cx.arc(W/2, H/2, 9, 0, 6.28); cx.fill();
+      cx.lineWidth = 3; cx.strokeStyle = '#fff';
+      cx.beginPath(); cx.arc(W/2, H/2, 9, 0, 6.28); cx.stroke();
+      cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(W - 172, H - 20, 168, 16);
+      cx.fillStyle = '#666'; cx.font = '11px Arial'; cx.textAlign = 'right';
+      cx.fillText('\u00a9 OpenStreetMap contributors', W - 8, H - 7);
+      SCHEME_BG.img = cv; SCHEME_BG.ready = true;
+      schemeRedraw();
+    }
+    setTimeout(finish, 6000);
+    for (var j = -2; j <= 2; j++) for (var i = -1; i <= 1; i++) (function(j, i) {
+      var tx = xc + j, ty = yc + i;
+      if (ty < 0 || ty >= n) { failed++; if (loaded + failed === total) finish(); return; }
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function() {
+        cx.drawImage(img, offX + j * 256, offY + i * 256, 256, 256);
+        loaded++;
+        if (SCHEME_BG.ready) schemeRedraw();
+        if (loaded + failed === total) finish();
+      };
+      img.onerror = function() { failed++; if (loaded + failed === total) finish(); };
+      img.src = 'https://tile.openstreetmap.org/' + z + '/' + tx + '/' + ty + '.png';
+    })(j, i);
+  } catch(e) { SCHEME_BG.loading = false; schemeRedraw(); }
+}
 var schemeCmds = [], schemeCur = null, schemeDrawing = false;
 function schemeCanvasEl() { return document.getElementById('schemeCanvas'); }
 function schemeTool(t) {
@@ -4003,10 +4060,15 @@ function schemeDrawCmd(ctx, cmd) {
 function schemeRedraw() {
   var c = schemeCanvasEl(); if (!c) return;
   var ctx = c.getContext('2d');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  ctx.strokeStyle = '#eef2f6'; ctx.lineWidth = 1;
-  for (var x = 40; x < c.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke(); }
-  for (var y = 40; y < c.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
+  if (SCHEME_BG.ready && SCHEME_BG.img) {
+    try { ctx.drawImage(SCHEME_BG.img, 0, 0, c.width, c.height); }
+    catch(e) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+  } else {
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.strokeStyle = '#eef2f6'; ctx.lineWidth = 1;
+    for (var x = 40; x < c.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke(); }
+    for (var y = 40; y < c.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
+  }
   var all = schemeCur ? schemeCmds.concat([schemeCur]) : schemeCmds;
   for (var i = 0; i < all.length; i++) schemeDrawCmd(ctx, all[i]);
 }
@@ -4046,16 +4108,16 @@ function sendScheme() {
   var btn = document.getElementById('schemeSendBtn');
   btn.disabled = true; btn.textContent = 'Отправляем...';
   schemeCanvasEl().toBlob(function(blob) {
-    var file = new File([blob], 'схема-заезда.png', { type: 'image/png' });
+    var file = new File([blob], 'схема-заезда.jpg', { type: 'image/jpeg' });
     uploadFile(file, null, function(res) {
       btn.disabled = false; btn.textContent = '📤 Отправить в чат';
       if (!res.ok) { alert('Ошибка: ' + res.error); return; }
       pushMsg({ pointId: activePoint, user: u.name, role: u.role, text: '🗺 Схема заезда',
-                fileName: 'схема-заезда.png', fileId: res.id, fileUrl: res.url, mime: 'image/png' });
+                fileName: 'схема-заезда.jpg', fileId: res.id, fileUrl: res.url, mime: 'image/jpeg' });
       schemeCmds = []; schemeRedraw();
       switchChatTab('msgs');
     });
-  }, 'image/png');
+  }, 'image/jpeg', 0.8);
 }
 </script>
 </body>
