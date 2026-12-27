@@ -294,6 +294,61 @@
 })();
 </script>
 <body>
+<script>
+/* ═════════ Системная кнопка «назад» работает внутри сайта (v55) ═════════
+   Каждый открытый экран (рация, чаты, диалоги, карточки...) запоминается
+   в истории браузера. Кнопка «назад» на телефоне шагает по этим экранам:
+   из рации — на главную, из диалога — назад. Выход с сайта происходит
+   только когда все экраны закрыты и идти назад больше некуда. */
+var SR_ORDER = ['admModal','dmReqModal','userCardModal','profileModal','dmModal',
+                'rateModal','carsModal','addModal','chatModal','muteModal',
+                'radioModal','regModal'];
+var SR_CLOSE = { admModal:'closeAdmin', dmReqModal:null, userCardModal:'closeUserCard',
+                 profileModal:'closeProfile', dmModal:'closeDm', rateModal:null,
+                 carsModal:'closeCars', addModal:'closeAdd', chatModal:'closeChat',
+                 muteModal:null, radioModal:'closeRadio', regModal:null };
+var SR_IGNORE_POP = false, SR_IN_POP = false;
+function srPush(id) {
+  try { history.pushState({ sr: id }, '', location.href); } catch(e) {}
+}
+function srConsume(id) {
+  try {
+    if (SR_IN_POP) return;
+    if (history.state && history.state.sr === id) {
+      SR_IGNORE_POP = true;
+      history.back();
+    }
+  } catch(e) {}
+}
+function srShow(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = 'flex';
+  srPush(id);
+}
+function srHide(id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = 'none';
+  srConsume(id);
+}
+window.addEventListener('popstate', function() {
+  if (SR_IGNORE_POP) { SR_IGNORE_POP = false; return; }
+  SR_IN_POP = true;
+  setTimeout(function(){ SR_IN_POP = false; }, 0);
+  for (var i = 0; i < SR_ORDER.length; i++) {
+    var el = document.getElementById(SR_ORDER[i]);
+    if (el && el.style.display === 'flex') {
+      var fn = SR_CLOSE[SR_ORDER[i]];
+      if (fn && typeof window[fn] === 'function') { window[fn](); }
+      else { el.style.display = 'none'; }
+      return;
+    }
+  }
+  /* ни один экран не открыт — назад поведёт как обычно (выход с сайта) */
+});
+</script>
+
 <header>
   <span class="ttl">🚚 Свободная рампа</span>
   <span class="havatar" id="myAvatar" onclick="openProfile()" title="Мой профиль: аватар, машина, что возите">👤</span>
@@ -311,7 +366,7 @@
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v51</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v55</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -347,7 +402,7 @@
     <div class="banicon" id="muteIcon">🔇</div>
     <div class="bantitle" id="muteTitle"></div>
     <div id="muteText" style="margin:12px 0; font-size:15px; background:#fdf6e3; border-radius:8px; padding:10px;"></div>
-    <button class="btn btn-in" onclick="$('muteModal').style.display='none'">Понятно, закрыть</button>
+    <button class="btn btn-in" onclick="srHide('muteModal')">Понятно, закрыть</button>
   </div>
 </div>
 
@@ -361,14 +416,10 @@
       <label>Номер телефона *</label>
       <input id="regPhone" type="tel" placeholder="+375 29 123-45-67">
       <label>Кто вы</label>
-      <select id="regRole" onchange="toggleRegRole()">
+      <select id="regRole">
         <option value="driver" selected>Водитель</option>
-        <option value="receiver">Приёмщик (нужен код)</option>
+        <option value="receiver">Приёмщик</option>
       </select>
-      <div id="regCodeWrap" style="display:none;">
-        <label>Код приёмщика *</label>
-        <input id="regCode" placeholder="Введите код, который дал администратор">
-      </div>
       <div class="addErr" id="regErr"></div>
       <button class="btn btn-add" onclick="doRegister()">Зарегистрироваться</button>
     </div>
@@ -704,8 +755,6 @@ var SERVE_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0nkdng
 /* Имена администраторов. Чтобы дать админку ещё кому-то —
    допишите имя через запятую: ['Матвей Родак', 'Вася'] */
 var ADMIN_NAMES = ['Матвей Родак', 'Глеб Родак'];
-/* Код роли «Приёмщик». Сменить — поменять строку ниже */
-var RECEIVER_CODE = '280812';
 /* ═════════════════════════════════════════ */
 
 var CONFIG_OK = fbConfig.apiKey.indexOf('ВСТАВЬ') === -1 &&
@@ -839,16 +888,13 @@ function loadAudioBlob(id, cb) {
 }
 
 /* ---------- Регистрация: имя + телефон + роль ---------- */
-function showReg() { $('regModal').style.display = 'flex'; $('regErr').textContent = ''; }
+function showReg() { srShow('regModal'); $('regErr').textContent = ''; }
 function initReg() {
   const nm = localStorage.getItem('mq_name');
   if (!nm) { showReg(); return; }
   USER_PHONE = localStorage.getItem('mq_phone') || '';
   USER_ROLE = localStorage.getItem('mq_role') || 'driver';
   if (!USER_PHONE) tryRestore(function(found){ if (!found) showReg(); });
-}
-function toggleRegRole() {
-  $('regCodeWrap').style.display = $('regRole').value === 'receiver' ? 'block' : 'none';
 }
 function doRegister() {
   const name = $('regName').value.trim();
@@ -857,10 +903,6 @@ function doRegister() {
   if (name.length < 2) { $('regErr').textContent = 'Введите имя (минимум 2 буквы)'; return; }
    if (phone.length < 9) {
     $('regErr').textContent = 'Введите настоящий номер телефона, например +375 29 123-45-67';
-    return;
-  }
-  if (role === 'receiver' && $('regCode').value.trim() !== RECEIVER_CODE) {
-    $('regErr').textContent = 'Неверный код приёмщика. Попросите код у администратора.';
     return;
   }
   $('regErr').textContent = 'Проверяем...';
@@ -877,7 +919,7 @@ function doRegister() {
         USER_PHONE = phone;
         USER_ROLE = docPhone.data().role || 'driver';
         $('name').value = exName;
-        $('regModal').style.display = 'none';
+        srHide('regModal');
         updateAuthUi();
         watchMe();
         refreshUsers();
@@ -904,7 +946,7 @@ function doRegister() {
         USER_PHONE = phone;
         USER_ROLE = role;
         $('name').value = name;
-        $('regModal').style.display = 'none';
+        srHide('regModal');
         updateAuthUi();
         watchMe();
         refreshUsers();
@@ -1013,9 +1055,9 @@ function openPickPoint() {
     }).join('');
   if (RECV_POINT) sel.value = RECV_POINT;
   $('pickErr').textContent = '';
-  $('pickModal').style.display = 'flex';
+  srShow('pickModal');
 }
-function closePick(){ $('pickModal').style.display = 'none'; }
+function closePick(){ srHide('pickModal'); }
 
 function peopleSwap(oldId, newId, cb) {
   const me = getUser();
@@ -1338,7 +1380,7 @@ function doCheckIn(pointId) {
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
   CARS_POINT = pointId;
   setCars(1);
-  $('carsModal').style.display = 'flex';
+  srShow('carsModal');
 }
 function setCars(n) { CARS_VAL = Math.max(1, Math.min(20, n)); $('carsVal').textContent = CARS_VAL; }
 function carsPlus(){ setCars(CARS_VAL+1); }
@@ -1353,7 +1395,7 @@ function deletePoint(id) {
     renderPoints(); renderMap(); fillCountries();
   }).catch(function(err){ alert('Ошибка удаления: ' + err); });
 }
-function closeCars(){ $('carsModal').style.display='none'; }
+function closeCars(){ srHide('carsModal'); }
 
 function calcStatus(onRamp, ramps) {
   const queue = Math.max(0, onRamp - ramps);
@@ -1365,7 +1407,7 @@ function calcStatus(onRamp, ramps) {
 /* кнопка меняется сразу, без ожидания таймера */
 function submitCars() {
   const u = getUser();
-  $('carsModal').style.display = 'none';
+  srHide('carsModal');
   const ref = db.collection('points').doc(CARS_POINT);
   db.runTransaction(function(t) {
     return t.get(ref).then(function(snap) {
@@ -1404,7 +1446,7 @@ function doCheckOut(pointId) {
   const p = DATA.find(function(x){ return x.id === pointId; });
   $('ratePointName').textContent = p ? p.name : '';
   $('rateLabel').textContent = '';
-  $('rateModal').style.display = 'flex';
+  srShow('rateModal');
 }
 function setRate(n) {
   if (!RATE_OUT) return;
@@ -1418,13 +1460,13 @@ function setRate(n) {
 function submitRate() {
   if (!RATE_OUT) return;
   const u = getUser();
-  $('rateModal').style.display = 'none';
+  srHide('rateModal');
   finishCheckOut(u, RATE_OUT.stars);
 }
 function skipRate() {
   if (!RATE_OUT) return;
   const u = getUser();
-  $('rateModal').style.display = 'none';
+  srHide('rateModal');
   finishCheckOut(u, 0);
 }
 /* все чтения внутри транзакции идут ДО всех записей */
@@ -1480,9 +1522,9 @@ function openAdd() {
   const u = getUser();
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
   $('addErr').textContent = '';
-  $('addModal').style.display = 'flex';
+  srShow('addModal');
 }
-function closeAdd(){ $('addModal').style.display='none'; }
+function closeAdd(){ srHide('addModal'); }
  /* кнопка «Нету»: у точки нет номера телефона */
 function setNoPhone() {
   $('pPhone').value = '';
@@ -1574,7 +1616,7 @@ function openChat(p) {
   activePoint = p.id;
   $('chatTitle').textContent = 'Чат: ' + p.name;
   resetChatInputs();
-  $('chatModal').style.display = 'flex';
+  srShow('chatModal');
   applyMute();
   if (CHAT_BANNED) showMuteScreen('chat');
   loadChat();
@@ -1585,7 +1627,7 @@ function openIdeas() {
   activePoint = 'ideas';
   $('chatTitle').textContent = '💡 Идеи и предложения';
   resetChatInputs();
-  $('chatModal').style.display = 'flex';
+  srShow('chatModal');
   applyMute();
   if (CHAT_BANNED) showMuteScreen('chat');
   loadChat();
@@ -1595,7 +1637,7 @@ function resetChatInputs() {
   $('voiceFile').value=''; $('attachName').textContent='';
 }
 function closeChat() {
-  $('chatModal').style.display = 'none';
+  srHide('chatModal');
   activePoint = null;
   if (chatUnsub) { chatUnsub(); chatUnsub = null; }
 }
@@ -1939,9 +1981,9 @@ function openProfile() {
   var reg = me.ts ? 'На сайте с ' + fmtDateOnly(me.ts) : '';
   $('profReg').textContent = reg;
   $('profErr').style.display = 'none';
-  $('profileModal').style.display = 'flex';
+  srShow('profileModal');
 }
-function closeProfile() { $('profileModal').style.display = 'none'; }
+function closeProfile() { srHide('profileModal'); }
 function logoutAccount() {
   if (!confirm('Выйти и сменить пользователя на этом устройстве?')) return;
   ['mq_phone','mq_name','mq_role','mq_avatar','mq_point'].forEach(function(k){ localStorage.removeItem(k); });
@@ -1993,7 +2035,7 @@ function openUserCard(name) {
   } else {
     $('ucDmBtn').style.display = 'inline-block';
   }
-  $('userCardModal').style.display = 'flex';
+  srShow('userCardModal');
   if (!u) {
     refreshUsers(function() {
       if ($('userCardModal').style.display !== 'flex') return;
@@ -2006,7 +2048,7 @@ function openUserCard(name) {
     });
   }
 }
-function closeUserCard() { $('userCardModal').style.display = 'none'; }
+function closeUserCard() { srHide('userCardModal'); }
 function openDmFromCard() {
   const peer = UC_PEER;
   closeUserCard();
@@ -2059,7 +2101,7 @@ function saveProfile() {
     $('profErr').style.display = 'none';
     $('profOk').style.display = 'block';
     setTimeout(function() {
-      $('profileModal').style.display = 'none';
+      srHide('profileModal');
       $('profOk').style.display = 'none';
     }, 700);
   }).catch(function(e) {
@@ -2096,7 +2138,7 @@ function radioBeep() {
 }
 function openRadio() {
   /* окно открываем первым делом — даже если дальше что-то споткнётся */
-  $('radioModal').style.display = 'flex';
+  srShow('radioModal');
   try {
     const u = getUser();
     if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
@@ -2132,7 +2174,7 @@ function closeRadio() {
   if (radioUnsub) { radioUnsub(); radioUnsub = null; }
   stopRecording(true);
   stopCurrentRadio();
-  $('radioModal').style.display = 'none';
+  srHide('radioModal');
 }
 function stopCurrentRadio() {
   if (radioAudio) {
@@ -2522,7 +2564,7 @@ function startDmWatch() {
 }
 function showNextDmReq() {
   const m = DMREQ_QUEUE.shift();
-  if (!m) { $('dmReqModal').style.display = 'none'; return; }
+  if (!m) { srHide('dmReqModal'); return; }
   $('drqAva').innerHTML = avChip(m.from, 46);
   $('drqName').textContent = m.from;
   $('drqText').textContent = m.text
@@ -2530,17 +2572,17 @@ function showNextDmReq() {
     : (m.fileId ? 'голосовое сообщение' : 'хочет поговорить с вами');
   DMREQ_PEER = m.from;
   dmPing();
-  $('dmReqModal').style.display = 'flex';
+  srShow('dmReqModal');
 }
 function acceptDmReq() {
   const p = DMREQ_PEER;
-  $('dmReqModal').style.display = 'none';
+  srHide('dmReqModal');
   DMREQ_PEER = null;
   if (p) openDm(p);
   setTimeout(showNextDmReq, 400);
 }
 function declineDmReq() {
-  $('dmReqModal').style.display = 'none';
+  srHide('dmReqModal');
   DMREQ_PEER = null;
   setTimeout(showNextDmReq, 300);
 }
@@ -2550,14 +2592,14 @@ var activePeer = null;
 var DM_LAST = [];
 function openDm(peer) {
   activePeer = peer;
-  $('radioModal').style.display = 'none';
+  srHide('radioModal');
   radioOpen = false;
   if (radioUnsub) { radioUnsub(); radioUnsub = null; }
   stopRecording(true);
   stopCurrentRadio();
   $('dmTitle').textContent = '📻 Диалог: ' + peer;
   $('dmText').value = '';
-  $('dmModal').style.display = 'flex';
+  srShow('dmModal');
   applyMute();
   if (dmUnsub) dmUnsub();
   dmUnsub = db.collection('dm').limit(300).onSnapshot(function(snap) {
@@ -2703,7 +2745,7 @@ function closeDm() {
   dmStopRec(true);
   if (dmUnsub) { dmUnsub(); dmUnsub = null; }
   activePeer = null;
-  $('dmModal').style.display = 'none';
+  srHide('dmModal');
 }
 
 /* ---------- Муты ---------- */
@@ -2731,7 +2773,7 @@ function showMuteScreen(kind) {
     esc(info.reason || 'Причина не указана') + '<br>'+
     '<span style="font-size:13px;color:#777">'+
     (info.until ? 'Срок: до '+fmtDT(info.until) : 'Срок: навсегда')+'</span>';
-  $('muteModal').style.display = 'flex';
+  srShow('muteModal');
 }
 
 /* живая проверка бана: слушаем свой документ */
@@ -2796,6 +2838,7 @@ function openAdmin() {
   admFilter('all');
   if (m.parentElement !== document.body) document.body.appendChild(m);
   m.style.cssText = 'position:fixed !important;left:0 !important;top:0 !important;width:100vw !important;height:100vh !important;z-index:10050 !important;display:flex !important;background:rgba(0,0,0,.45) !important';
+  try { srPush('admModal'); } catch(e) {}
   $('admUsers').innerHTML = '<i>Загружаем список...</i>';
   refreshUsers(function(){ renderAdmUsers(); });
   startExportWatch();
@@ -3088,6 +3131,7 @@ function stopExportWatch() {
 function closeAdmin() {
   var m = document.getElementById('admModal');
   if (m) m.style.display = 'none';
+  try { srConsume('admModal'); } catch(e) {}
   stopExportWatch();
 }
 
@@ -3428,6 +3472,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v51");</script>
+<script>console.log("Свободная рампа — версия v55");</script>
 </body>
 </html>
