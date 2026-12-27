@@ -1,4 +1,4 @@
-<!-- rebuild v64: вкладка «Схема заезда» с картой-подложкой -->
+<!-- rebuild v65: схема заезда — сохранение на точку, масштаб карты, без «Здания» -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -250,6 +250,7 @@
   .schemecolor.on { box-shadow:0 0 0 3px #2c3e50; }
   #schemeCanvas { width:100%; max-width:640px; display:block; border:1px solid #cfd8e0; border-radius:8px; touch-action:none; background:#fff; cursor:crosshair; }
   @media (max-width:700px) { #schemeCanvas { max-width:100%; } }
+  .schemeViewImg { max-width:100%; max-height:70vh; border-radius:8px; display:block; margin:10px auto; }
 </style>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -324,10 +325,10 @@
    в истории браузера. Кнопка «назад» на телефоне шагает по этим экранам:
    из рации — на главную, из диалога — назад. Выход с сайта происходит
    только когда все экраны закрыты и идти назад больше некуда. */
-var SR_ORDER = ['admModal','dmReqModal','userCardModal','profileModal','dmModal',
+var SR_ORDER = ['schemeViewModal','admModal','dmReqModal','userCardModal','profileModal','dmModal',
                 'rateModal','carsModal','addModal','chatModal','muteModal',
                 'radioModal','regModal'];
-var SR_CLOSE = { admModal:'closeAdmin', dmReqModal:null, userCardModal:'closeUserCard',
+var SR_CLOSE = { schemeViewModal:'closeSchemeView', admModal:'closeAdmin', dmReqModal:null, userCardModal:'closeUserCard',
                  profileModal:'closeProfile', dmModal:'closeDm', rateModal:null,
                  carsModal:'closeCars', addModal:'closeAdd', chatModal:'closeChat',
                  muteModal:null, radioModal:'closeRadio', regModal:null };
@@ -390,7 +391,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v64</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v65</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -412,6 +413,16 @@ window.addEventListener('popstate', function() {
 </div>
 
 <div id="points"></div>
+
+<!-- Просмотр сохранённой схемы заезда -->
+<div id="schemeViewModal" class="modal">
+  <div class="box" style="max-width:520px;">
+    <b>🗺 Схема заезда</b>
+    <div id="schemeViewCap" style="font-size:12px;color:#777;margin:4px 0;"></div>
+    <img id="schemeViewImg" class="schemeViewImg" alt="Схема заезда">
+    <button class="btn" onclick="closeSchemeView()">Закрыть</button>
+  </div>
+</div>
 
 <!-- Экран бана -->
 <div id="banModal" class="modal" style="background:#2c3e50; z-index:10001;">
@@ -481,8 +492,10 @@ window.addEventListener('popstate', function() {
     <div id="schemePane" style="display:none;">
       <div class="schemebar">
         <button type="button" id="scPen" class="on" onclick="schemeTool('pen')">✏️ Перо</button>
-        <button type="button" id="scRect" onclick="schemeTool('rect')">▭ Здание</button>
         <button type="button" id="scArrow" onclick="schemeTool('arrow')">➜ Заезд (стрелка)</button>
+        <span class="schemesep"></span>
+        <button type="button" onclick="schemeZoom(1)" title="Крупнее">🔍➕ Крупнее</button>
+        <button type="button" onclick="schemeZoom(-1)" title="Дальше">🔍➖ Дальше</button>
         <span class="schemesep"></span>
         <span class="schemecolor on" style="background:#2c3e50" onclick="schemeColor(this,'#2c3e50')" title="Чёрный"></span>
         <span class="schemecolor" style="background:#e74c3c" onclick="schemeColor(this,'#e74c3c')" title="Красный"></span>
@@ -490,13 +503,15 @@ window.addEventListener('popstate', function() {
         <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
       </div>
       <canvas id="schemeCanvas" width="960" height="600"></canvas>
-      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Здание» — обвести прямоугольником, «Заезд» — стрелкой. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. Схема уйдёт в чат картинкой — её увидят все.</div>
+      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, пером — свои пометки. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» делает схему официальной для точки — кнопку «Схема заезда» увидят все в карточке. «Отправить в чат» — показать рисунок в переписке.</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
+        <button class="btn btn-in" id="schemeSaveBtn" onclick="saveScheme()">💾 Сохранить схему</button>
         <button class="btn btn-chat" id="schemeSendBtn" onclick="sendScheme()">📤 Отправить в чат</button>
         <button class="btn" onclick="switchChatTab('msgs')">💬 К сообщениям</button>
       </div>
+      <div id="schemeSavedBox" style="display:none;font-size:12px;color:#1e8449;margin-top:6px;"></div>
     </div>
     <div id="attachName"></div>
     <div id="chatRow">
@@ -1786,6 +1801,7 @@ function renderPoints() {
         ? '<button class="btn btn-out" onclick="doCheckOut(\''+p.id+'\')">Убыл</button>'
         : '<button class="btn btn-in" onclick="doCheckIn(\''+p.id+'\')">Прибыл</button>')+
       '<button class="btn btn-chat" onclick="openChatById(\''+p.id+'\')">Чат</button>'+
+      (p.schemeUrl ? '<button class="btn" style="background:#5d6d7e;color:#fff" onclick="openSchemeView(\''+p.id+'\')">🗺 Схема заезда</button>' : '')+
      (isAdmin() ? '<button class="btn btn-chat" style="background:#e74c3c" onclick="deletePoint(\''+p.id+'\')">✕</button>' : '')+
     '</div>';
   }).join('');
@@ -3927,9 +3943,9 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v64");</script>
+<script>console.log("Свободная рампа — версия v65");</script>
 <script>
-/* ═════════ Вкладка «Схема заезда» в чате (v64) ═════════
+/* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
    отправляем в чат картинкой — её видят все участники чата.
    В чате «Идеи» вкладка схемы скрыта. */
@@ -3946,17 +3962,18 @@ function switchChatTab(tab) {
   var sp = document.getElementById('schemePane'); if (sp) sp.style.display = onMsg ? 'none' : 'block';
   var t1 = document.getElementById('tabMsgs'); if (t1) t1.className = onMsg ? 'rtab on' : 'rtab';
   var t2 = document.getElementById('tabScheme'); if (t2) t2.className = onMsg ? 'rtab' : 'rtab on';
-  if (!onMsg) setTimeout(function(){ schemeLoadBg(); schemeRedraw(); }, 50);
+  if (!onMsg) setTimeout(function(){ schemeLoadBg(); schemeRedraw(); updateSchemeSavedBox(); }, 50);
 }
 
 /* ---------- Рисовалка схемы ---------- */
 var SCHEME = { tool:'pen', color:'#2c3e50' };
 /* Подложка: кусок карты OpenStreetMap вокруг точки — рисуем поверх карты */
-var SCHEME_BG = { id: null, ready: false, img: null, loading: false };
+var SCHEME_BG = { id: null, z: 17, ready: false, img: null, loading: false };
 function schemeLoadBg() {
   var p = null;
   try { p = DATA.find(function(x){ return x.id === activePoint; }); } catch(e) {}
   if (!p) return;
+  if (SCHEME_BG.id !== p.id) { schemeCmds = []; schemeCur = null; }
   if (SCHEME_BG.id === p.id) { schemeRedraw(); return; }
   var lat = parseFloat(p.lat), lng = parseFloat(p.lng);
   if (isNaN(lat) || isNaN(lng) || (!lat && !lng)) {
@@ -3966,7 +3983,7 @@ function schemeLoadBg() {
   SCHEME_BG.loading = true; SCHEME_BG.id = p.id; SCHEME_BG.ready = false; SCHEME_BG.img = null;
   schemeRedraw();
   try {
-    var z = 17, n = Math.pow(2, z), cols = 5, rows = 3;
+    var z = SCHEME_BG.z || 17, n = Math.pow(2, z), cols = 5, rows = 3;
     var xt = (lng + 180) / 360 * n;
     var latR = lat * Math.PI / 180;
     var yt = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
@@ -4012,8 +4029,8 @@ var schemeCmds = [], schemeCur = null, schemeDrawing = false;
 function schemeCanvasEl() { return document.getElementById('schemeCanvas'); }
 function schemeTool(t) {
   SCHEME.tool = t;
-  var map = { pen:'scPen', rect:'scRect', arrow:'scArrow' };
-  ['scPen','scRect','scArrow'].forEach(function(id) {
+  var map = { pen:'scPen', arrow:'scArrow' };
+  ['scPen','scArrow'].forEach(function(id) {
     var b = document.getElementById(id);
     if (b) b.className = (map[SCHEME.tool] === id) ? 'on' : '';
   });
@@ -4026,6 +4043,22 @@ function schemeColor(el, c) {
 }
 function schemeUndo() { schemeCmds.pop(); schemeRedraw(); }
 function schemeClear() { schemeCmds = []; schemeCur = null; schemeRedraw(); }
+/* масштаб карты в схеме: 15 — дальше, 19 — крупнее; рисунок пересчитывается под новую карту */
+function schemeZoom(dir) {
+  var c = schemeCanvasEl(); if (!c) return;
+  var nz = Math.max(15, Math.min(19, (SCHEME_BG.z || 17) + dir));
+  if (nz === (SCHEME_BG.z || 17)) return;
+  var f = Math.pow(2, nz - (SCHEME_BG.z || 17));
+  var cx0 = c.width / 2, cy0 = c.height / 2;
+  function sc(pt) { return { x: cx0 + (pt.x - cx0) * f, y: cy0 + (pt.y - cy0) * f }; }
+  schemeCmds.forEach(function(cm) {
+    cm.w = Math.max(1, Math.min(40, (cm.w || (cm.tool === 'pen' ? 5 : 4)) * f));
+    if (cm.tool === 'pen') cm.pts = cm.pts.map(sc);
+    else { cm.from = sc(cm.from); cm.to = sc(cm.to); }
+  });
+  SCHEME_BG.z = nz; SCHEME_BG.id = null; schemeCur = null;
+  schemeLoadBg();
+}
 function schemePos(e) {
   var c = schemeCanvasEl(), r = c.getBoundingClientRect();
   return { x: (e.clientX - r.left) * (c.width / r.width),
@@ -4033,7 +4066,7 @@ function schemePos(e) {
 }
 function schemeDrawCmd(ctx, cmd) {
   ctx.strokeStyle = cmd.color; ctx.fillStyle = cmd.color;
-  ctx.lineWidth = cmd.tool === 'pen' ? 5 : 4;
+  ctx.lineWidth = Math.max(1, Math.min(40, cmd.w || (cmd.tool === 'pen' ? 5 : 4)));
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (cmd.tool === 'pen') {
     if (cmd.pts.length < 2) { if (cmd.pts.length === 1) { ctx.beginPath(); ctx.arc(cmd.pts[0].x, cmd.pts[0].y, 2.5, 0, 6.28); ctx.fill(); } return; }
@@ -4079,7 +4112,7 @@ function schemeRedraw() {
     schemeDrawing = true;
     try { c.setPointerCapture(e.pointerId); } catch(err) {}
     var p = schemePos(e);
-    schemeCur = { tool: SCHEME.tool, color: SCHEME.color, pts: [p], from: p, to: p };
+    schemeCur = { tool: SCHEME.tool, color: SCHEME.color, pts: [p], from: p, to: p, w: SCHEME.tool === 'pen' ? 5 : 4 };
     schemeRedraw();
     e.preventDefault();
   });
@@ -4118,6 +4151,58 @@ function sendScheme() {
       switchChatTab('msgs');
     });
   }, 'image/jpeg', 0.8);
+}
+
+/* ---------- Сохранение схемы на точку ---------- */
+var SCHEME_SAVING = false;
+function saveScheme() {
+  var u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (!activePoint) return;
+  if (!schemeCmds.length) { alert('Нарисуйте схему — пока холст пустой'); return; }
+  if (SCHEME_SAVING) return;
+  SCHEME_SAVING = true;
+  var btn = document.getElementById('schemeSaveBtn');
+  btn.disabled = true; btn.textContent = 'Сохраняем...';
+  schemeCanvasEl().toBlob(function(blob) {
+    var file = new File([blob], 'схема-заезда.jpg', { type: 'image/jpeg' });
+    uploadFile(file, null, function(res) {
+      SCHEME_SAVING = false;
+      btn.disabled = false; btn.textContent = '💾 Сохранить схему';
+      if (!res.ok) { alert('Ошибка: ' + res.error); return; }
+      db.collection('points').doc(activePoint).update({
+        schemeUrl: res.url, schemeBy: u.name, schemeAt: nowMs()
+      }).then(function() {
+        switchChatTab('msgs');
+        openSchemeView(activePoint);
+      }).catch(function(err){ SCHEME_SAVING = false; alert('Ошибка сохранения: ' + err); });
+    });
+  }, 'image/jpeg', 0.8);
+}
+function openSchemeView(id) {
+  var p = null;
+  try { p = DATA.find(function(x){ return x.id === id; }); } catch(e) {}
+  if (!p || !p.schemeUrl) { alert('Схемы на этой точке пока нет — нарисуйте и нажмите «Сохранить схему»'); return; }
+  $('schemeViewImg').src = p.schemeUrl;
+  $('schemeViewCap').textContent = (p.name || '') + ' — нарисовал: ' + (p.schemeBy || '?') +
+    (p.schemeAt ? ', ' + new Date(p.schemeAt).toLocaleString() : '');
+  srShow('schemeViewModal');
+}
+function closeSchemeView(){ srHide('schemeViewModal'); }
+function updateSchemeSavedBox() {
+  var p = null;
+  try { p = DATA.find(function(x){ return x.id === activePoint; }); } catch(e) {}
+  var box = document.getElementById('schemeSavedBox');
+  if (!box) return;
+  if (p && p.schemeUrl) {
+    box.innerHTML = '💾 На точке уже есть сохранённая схема' +
+      (p.schemeBy ? ' (рисовал: ' + esc(p.schemeBy) + ')' : '') + ' — ' +
+      '<a href="#" onclick="openSchemeView(\'' + activePoint + '\');return false;">посмотреть</a>. ' +
+      'Новый рисунок заменит её после «Сохранить схему».';
+    box.style.display = 'block';
+  } else {
+    box.innerHTML = ''; box.style.display = 'none';
+  }
 }
 </script>
 </body>
