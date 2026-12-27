@@ -1,4 +1,4 @@
-<!-- rebuild v67: схема заезда — список схем, лайки, инструмент «Точка» -->
+<!-- rebuild v68: схема заезда — стрелки и лайки прямо под картой -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -392,7 +392,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v67</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v68</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -512,14 +512,6 @@ window.addEventListener('popstate', function() {
         <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
       </div>
       <canvas id="schemeCanvas" width="960" height="600"></canvas>
-      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут»), пером — свои пометки. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать и лайкать 👍; схема с наибольшим числом лайков становится основной и показывается первой. «Отправить в чат» — показать рисунок в переписке.</div>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-        <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
-        <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
-        <button class="btn btn-in" id="schemeSaveBtn" onclick="saveScheme()">💾 Сохранить схему</button>
-        <button class="btn btn-chat" id="schemeSendBtn" onclick="sendScheme()">📤 Отправить в чат</button>
-        <button class="btn" onclick="switchChatTab('msgs')">💬 К сообщениям</button>
-      </div>
       <div id="schemeTabView" style="display:none;margin-top:10px;border:1px solid #e3e8ee;border-radius:10px;padding:10px;background:#f8fafc;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
           <b style="font-size:13px;color:#1e8449;" id="stvTitle">💾 Схемы точки</b>
@@ -533,6 +525,16 @@ window.addEventListener('popstate', function() {
           <button class="btn" onclick="schemeTabNav(1)">След. ›</button>
         </div>
       </div>
+      
+      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут»), пером — свои пометки. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать и лайкать 👍; схема с наибольшим числом лайков становится основной и показывается первой. «Отправить в чат» — показать рисунок в переписке.</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
+        <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
+        <button class="btn btn-in" id="schemeSaveBtn" onclick="saveScheme()">💾 Сохранить схему</button>
+        <button class="btn btn-chat" id="schemeSendBtn" onclick="sendScheme()">📤 Отправить в чат</button>
+        <button class="btn" onclick="switchChatTab('msgs')">💬 К сообщениям</button>
+      </div>
+      
     </div>
     <div id="attachName"></div>
     <div id="chatRow">
@@ -3665,6 +3667,7 @@ function boot() {
     fillCountries();
     renderPoints();
     updatePickBtn();
+    try { if (typeof CHAT_TAB !== 'undefined' && CHAT_TAB === 'scheme') updateSchemeSavedBox(); } catch(e) {}
   }, function(err) {
     $('points').innerHTML =
       '<div class="err">❌ Ошибка базы: '+esc(err && err.message ? err.message : String(err))+
@@ -3996,7 +3999,7 @@ function switchChatTab(tab) {
   var sp = document.getElementById('schemePane'); if (sp) sp.style.display = onMsg ? 'none' : 'block';
   var t1 = document.getElementById('tabMsgs'); if (t1) t1.className = onMsg ? 'rtab on' : 'rtab';
   var t2 = document.getElementById('tabScheme'); if (t2) t2.className = onMsg ? 'rtab' : 'rtab on';
-  if (!onMsg) setTimeout(function(){ schemeLoadBg(); schemeRedraw(); updateSchemeSavedBox(); }, 50);
+  if (!onMsg) setTimeout(function(){ schemeLoadBg(); schemeRedraw(); try { updateSchemeSavedBox(); } catch(e) {} }, 50);
 }
 
 /* ---------- Рисовалка схемы ---------- */
@@ -4215,8 +4218,11 @@ function saveScheme() {
       list.push({ url: res.url, by: u.name, at: nowMs(), likes: {} });
       db.collection('points').doc(activePoint).update({ schemes: list }).then(function() {
         if (p) p.schemes = list;
-        switchChatTab('msgs');
-        openSchemeView(activePoint, list.length - 1);
+        var sorted = schemeSortedList(p), ni = 0;
+        for (var ii = 0; ii < sorted.length; ii++) if (sorted[ii].url === res.url) { ni = ii; break; }
+        SCH_TAB.id = activePoint; SCH_TAB.idx = ni;
+        updateSchemeSavedBox();
+        openSchemeView(activePoint, ni);
       }).catch(function(err){ SCHEME_SAVING = false; alert('Ошибка сохранения: ' + err); });
     });
   }, 'image/jpeg', 0.8);
