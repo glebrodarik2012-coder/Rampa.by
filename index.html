@@ -1,4 +1,4 @@
-<!-- rebuild v57 -->
+<!-- rebuild v58 -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -381,7 +381,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v57</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v58</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1392,7 +1392,7 @@ function renderNameSug() {
       if (myId !== NAME_SUG_SEQ) return;
       sug.style.display = html ? 'block' : 'none';
     });
-  }, 400);
+  }, 200);
 }
 function pickNameSug(i) {
   const sug = $('pNameSug');
@@ -1425,7 +1425,65 @@ function pickMapSug(i) {
   $('pLat').value = lat.toFixed(6);
   $('pLng').value = lng.toFixed(6);
   $('geoHint').textContent = ' — место найдено на карте: ' + (it.display_name || parts.name);
+  lookupPlaceInfo(lat, lng, parts.name);
   showPickedOnMap(lat, lng, parts.name, parts.sub);
+}
+/* Телефон и часы работы с карты: Overpass (OpenStreetMap) */
+function fmtOH(oh) {
+  if (!oh) return null;
+  const s = String(oh).toLowerCase();
+  if (s.indexOf('24/7') >= 0 || s.indexOf('24/') >= 0) return { open: '00:00', close: '23:59' };
+  const parts = s.split(';');
+  let best = null;
+  for (let k = 0; k < parts.length; k++) {
+    const p = parts[k];
+    const m = p.match(/(\d{1,2})[:.](\d{2})\s*[-\u2013\u2014]\s*(\d{1,2})[:.](\d{2})/);
+    if (!m) continue;
+    const cand = { open: ('0' + m[1]).slice(-2) + ':' + m[2], close: ('0' + m[3]).slice(-2) + ':' + m[4] };
+    if (cand.close === '00:00') cand.close = '23:59';
+    if (/mo|пн/.test(p) && (/su|вс/.test(p) || /sa|сб/.test(p))) { best = cand; break; }
+    if (!best) best = cand;
+  }
+  return best;
+}
+function lookupPlaceInfo(lat, lng, name) {
+  const q = '[out:json][timeout:10];(' +
+    'nwr(around:100,' + lat + ',' + lng + ')["phone"];' +
+    'nwr(around:100,' + lat + ',' + lng + ')["contact:phone"];' +
+    'nwr(around:100,' + lat + ',' + lng + ')["opening_hours"];' +
+    ');out tags center 15;';
+  fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      const els = (d && d.elements) || [];
+      if (!els.length) return;
+      const nl = (name || '').toLowerCase();
+      let best = null;
+      for (let k = 0; k < els.length; k++) {
+        const t = els[k].tags || {};
+        const nm = (t.name || t['name:ru'] || '').toLowerCase();
+        if (nl && nm && (nm.indexOf(nl) >= 0 || nl.indexOf(nm) >= 0)) {
+          if (!best || (t.phone || t['contact:phone'])) best = els[k];
+        }
+      }
+      if (!best) {
+        for (let k = 0; k < els.length; k++) {
+          const t = els[k].tags || {};
+          if (t.phone || t['contact:phone']) { best = els[k]; break; }
+        }
+      }
+      if (!best) best = els[0];
+      const t = best.tags || {};
+      const ph = t.phone || t['contact:phone'] || t['contact:mobile'] || '';
+      const oh = fmtOH(t.opening_hours);
+      const touched = [];
+      if (ph) { $('pPhone').value = ph; touched.push('телефон'); }
+      if (oh) { $('pOpen').value = oh.open; $('pClose').value = oh.close; touched.push('часы работы'); }
+      if (touched.length) {
+        $('geoHint').textContent += ' — ' + touched.join(' и ') + ' подставлено с карты: ' + (t.name || best.id);
+      }
+    })
+    .catch(function() { /* не нашли — поля остаются пустыми */ });
 }
 function showPickedOnMap(lat, lng, name, sub) {
   if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
