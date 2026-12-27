@@ -1,4 +1,4 @@
-<!-- rebuild v66: схема заезда — список схем, лайки, инструмент «Точка» -->
+<!-- rebuild v67: схема заезда — список схем, лайки, инструмент «Точка» -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -251,6 +251,7 @@
   #schemeCanvas { width:100%; max-width:640px; display:block; border:1px solid #cfd8e0; border-radius:8px; touch-action:none; background:#fff; cursor:crosshair; }
   @media (max-width:700px) { #schemeCanvas { max-width:100%; } }
   .schemeViewImg { max-width:100%; max-height:70vh; border-radius:8px; display:block; margin:10px auto; }
+  .schTabImg { max-width:100%; max-height:52vh; border-radius:8px; display:block; margin:8px auto; border:1px solid #dde3ea; }
 </style>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -391,7 +392,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v66</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v67</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -519,7 +520,19 @@ window.addEventListener('popstate', function() {
         <button class="btn btn-chat" id="schemeSendBtn" onclick="sendScheme()">📤 Отправить в чат</button>
         <button class="btn" onclick="switchChatTab('msgs')">💬 К сообщениям</button>
       </div>
-      <div id="schemeSavedBox" style="display:none;font-size:12px;color:#1e8449;margin-top:6px;"></div>
+      <div id="schemeTabView" style="display:none;margin-top:10px;border:1px solid #e3e8ee;border-radius:10px;padding:10px;background:#f8fafc;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+          <b style="font-size:13px;color:#1e8449;" id="stvTitle">💾 Схемы точки</b>
+          <button class="btn btn-in" id="stvLikeBtn" style="padding:6px 14px;margin:0;font-size:14px;" onclick="schemeTabLike()">👍 0</button>
+        </div>
+        <div id="stvCap" style="font-size:12px;color:#777;margin:4px 0 2px;"></div>
+        <img id="stvImg" class="schTabImg" alt="Схема заезда">
+        <div id="stvNav" style="display:none;align-items:center;justify-content:center;gap:10px;margin-top:8px;">
+          <button class="btn" onclick="schemeTabNav(-1)">‹ Пред.</button>
+          <span id="stvPos" style="font-size:13px;color:#555;"></span>
+          <button class="btn" onclick="schemeTabNav(1)">След. ›</button>
+        </div>
+      </div>
     </div>
     <div id="attachName"></div>
     <div id="chatRow">
@@ -1345,6 +1358,7 @@ function focusPoint(p) {
 var NAME_SUG_SEQ = 0;
 var NAME_SUG_OWN = [];
 var NAME_SUG_EXT = [];
+var NAME_CACHE = {}; /* кэш: один и тот же запрос сервисам карты задаём только раз */
 var TMP_MARK = null;
 var TMP_MARK_DATA = null;
 function sugTypeRu(it) {
@@ -1429,6 +1443,7 @@ function renderNameSug() {
   setTimeout(function() {
     if (myId !== NAME_SUG_SEQ) return;
     const baseHtml = html;
+    const ck = cc + '|' + ql;
     function showNone() {
       if (myId !== NAME_SUG_SEQ) return;
       sug.innerHTML = baseHtml +
@@ -1436,7 +1451,28 @@ function renderNameSug() {
         'На карте пока не нашлось — попробуйте «Указать на карте» или уточните название</div>';
       sug.style.display = 'block';
     }
+    function renderExt(merged) {
+      if (myId !== NAME_SUG_SEQ) return;
+      NAME_SUG_EXT = merged;
+      if (!merged.length) { showNone(); return; }
+      let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
+      h2 += merged.map(function(it, i) {
+        const parts = sugAddrParts(it);
+        const tag = it._phone ? ' <span style="color:#1e8449;font-size:11px">📞 телефон есть</span>' : '';
+        return '<div class="sugitem sugmap" onclick="pickMapSug(' + i + ')"><span class="sugicon">' + sugIcon(it.class, it.type) + '</span>' +
+          '<span class="sugmain"><b>' + esc(parts.name) + '</b>' + tag +
+          '<span class="sugsub">' + esc(parts.sub) + '</span></span></div>';
+      }).join('');
+      sug.innerHTML = baseHtml + h2;
+      sug.style.display = 'block';
+    }
     try {
+      /* уже искали этот запрос — показываем из кэша, сервисы не дёргаем */
+      if (NAME_CACHE[ck] !== undefined) { renderExt(NAME_CACHE[ck].slice()); return; }
+      /* пока ищется — честно показываем, что поиск идёт */
+      sug.innerHTML = baseHtml +
+        '<div class="sugitem" style="cursor:default;background:#eef4fb;color:#2471a3;font-size:12px;">🗺 Ищем на карте…</div>';
+      sug.style.display = 'block';
       let done = false;
       const t = setTimeout(function() {
         if (!done && myId === NAME_SUG_SEQ) showNone();
@@ -1451,18 +1487,8 @@ function renderNameSug() {
           if (it.lng === undefined && it.lon !== undefined) it.lng = it.lon;
           return it;
         });
-        NAME_SUG_EXT = merged;
-        if (!merged.length) { showNone(); return; }
-        let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
-        h2 += merged.map(function(it, i) {
-          const parts = sugAddrParts(it);
-          const tag = it._phone ? ' <span style="color:#1e8449;font-size:11px">📞 телефон есть</span>' : '';
-          return '<div class="sugitem sugmap" onclick="pickMapSug(' + i + ')"><span class="sugicon">' + sugIcon(it.class, it.type) + '</span>' +
-            '<span class="sugmain"><b>' + esc(parts.name) + '</b>' + tag +
-            '<span class="sugsub">' + esc(parts.sub) + '</span></span></div>';
-        }).join('');
-        sug.innerHTML = baseHtml + h2;
-        sug.style.display = 'block';
+        NAME_CACHE[ck] = merged;
+        renderExt(merged);
       }).catch(function() { done = true; clearTimeout(t); showNone(); });
     } catch (e) { showNone(); }
   }, 120);
@@ -3951,7 +3977,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v66");</script>
+<script>console.log("Свободная рампа — версия v67");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
@@ -4258,20 +4284,53 @@ function schemeLike() {
   }).catch(function(err){ alert('Ошибка лайка: ' + err); });
 }
 function closeSchemeView(){ srHide('schemeViewModal'); }
+/* ---------- Список схем точки прямо во вкладке: стрелки и лайки ---------- */
+var SCH_TAB = { id: null, idx: 0 };
 function updateSchemeSavedBox() {
   var p = null;
   try { p = DATA.find(function(x){ return x.id === activePoint; }); } catch(e) {}
-  var box = document.getElementById('schemeSavedBox');
+  var box = document.getElementById('schemeTabView');
   if (!box) return;
-  if (p && p.schemeUrl) {
-    var n = pointSchemes(p).length;
-    box.innerHTML = '💾 На точке сохранено схем: ' + n + ' — ' +
-      '<a href="#" onclick="openSchemeView(\'' + activePoint + '\');return false;">посмотреть и полистать</a>. ' +
-      '«Сохранить схему» добавит вашу как новую; ставьте 👍 — самая залайканная станет основной.';
-    box.style.display = 'block';
-  } else {
-    box.innerHTML = ''; box.style.display = 'none';
+  var list = schemeSortedList(p);
+  if (!list.length) { box.style.display = 'none'; return; }
+  if (SCH_TAB.id !== activePoint) { SCH_TAB.id = activePoint; SCH_TAB.idx = 0; }
+  if (SCH_TAB.idx >= list.length) SCH_TAB.idx = 0;
+  if (SCH_TAB.idx < 0) SCH_TAB.idx = list.length - 1;
+  var s = list[SCH_TAB.idx], many = list.length > 1;
+  document.getElementById('stvTitle').textContent = '💾 Схемы точки: ' + list.length;
+  var img = document.getElementById('stvImg');
+  if (img.getAttribute('data-src') !== s.url) { img.src = s.url; img.setAttribute('data-src', s.url); }
+  document.getElementById('stvCap').textContent = (SCH_TAB.idx === 0 && many ? '⭐ Основная — ' : '') +
+    'рисовал: ' + s.by + (s.at ? ', ' + new Date(s.at).toLocaleString() : '');
+  document.getElementById('stvNav').style.display = many ? 'flex' : 'none';
+  document.getElementById('stvPos').textContent = (SCH_TAB.idx + 1) + ' из ' + list.length;
+  var btn = document.getElementById('stvLikeBtn');
+  if (btn) {
+    var u = getUser(), me = u.name || '';
+    btn.textContent = (me && s.likes[me] ? '💚 ' : '👍 ') + schemeLikeCount(s);
   }
+  box.style.display = 'block';
+}
+function schemeTabNav(dir) { SCH_TAB.idx += dir; updateSchemeSavedBox(); }
+function schemeTabLike() {
+  var u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (!activePoint) return;
+  var p = null;
+  try { p = DATA.find(function(x){ return x.id === activePoint; }); } catch(e) {}
+  var list = schemeSortedList(p);
+  if (!list.length) return;
+  var cur = list[SCH_TAB.idx].url;
+  if (list[SCH_TAB.idx].likes[u.name]) delete list[SCH_TAB.idx].likes[u.name];
+  else list[SCH_TAB.idx].likes[u.name] = 1;
+  db.collection('points').doc(activePoint).update({ schemes: list }).then(function() {
+    if (p) p.schemes = list;
+    var nl = schemeSortedList(p), ni = -1;
+    for (var i = 0; i < nl.length; i++) if (nl[i].url === cur) { ni = i; break; }
+    SCH_TAB.idx = ni >= 0 ? ni : 0;
+    updateSchemeSavedBox();
+    if (SCHV.id === activePoint) renderSchemeView();
+  }).catch(function(err){ alert('Ошибка лайка: ' + err); });
 }
 </script>
 </body>
