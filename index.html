@@ -1,4 +1,4 @@
-<!-- rebuild v56 -->
+<!-- rebuild v57 -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -47,6 +47,11 @@
   .sugitem:last-child { border-bottom: none; }
   .sugitem:active { background: #eaf2f8; }
   .sugitem .sugsub { display: block; font-size: 12px; color: #777; }
+.sugitem.sugmap { display: flex; align-items: center; gap: 10px; }
+.sugicon { width: 34px; height: 34px; border-radius: 8px; background: #eef4fa;
+  display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.sugmain { display: flex; flex-direction: column; min-width: 0; }
+.sughead { padding: 8px 12px 4px; font-size: 12px; color: #8a94a6; border-bottom: 1px solid #eef2f6; }
   #searchBox { flex: 1; min-width: 220px; padding: 11px 14px; border: 1px solid #cfd8e0; border-radius: 10px;
                font-size: 15px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
   #searchBox:focus { outline: none; border-color: #3498db; }
@@ -376,7 +381,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v56</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v57</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1281,31 +1286,168 @@ function focusPoint(p) {
 }
 
 /* ---------- Подсказки названия при добавлении точки ---------- */
+var NAME_SUG_SEQ = 0;
+var NAME_SUG_OWN = [];
+var NAME_SUG_EXT = [];
+var TMP_MARK = null;
+var TMP_MARK_DATA = null;
+function sugTypeRu(it) {
+  const cls = it.class || it.category || '';
+  const t = it.type || '';
+  const map = {
+    'shop_supermarket': 'Супермаркет', 'shop_convenience': 'Магазин у дома',
+    'shop_mall': 'Торговый центр', 'shop_department_store': 'Универмаг',
+    'shop_hardware': 'Хозтовары', 'shop_doityourself': 'Стройматериалы',
+    'shop_bakery': 'Пекарня', 'shop_farm': 'Фермерский магазин',
+    'shop_alcohol': 'Алкомаркет', 'shop_kiosk': 'Киоск',
+    'shop_greengrocer': 'Овощи и фрукты', 'shop_car_repair': 'Автосервис',
+    'shop_car': 'Автосалон', 'shop_garden_centre': 'Садовый центр',
+    'amenity_fuel': 'АЗС', 'amenity_charging_station': 'Электрозаправка',
+    'amenity_pharmacy': 'Аптека', 'amenity_bank': 'Банк', 'amenity_atm': 'Банкомат',
+    'amenity_marketplace': 'Рынок', 'amenity_cafe': 'Кафе',
+    'amenity_restaurant': 'Ресторан', 'amenity_fast_food': 'Фастфуд',
+    'amenity_post_office': 'Почта', 'amenity_bus_station': 'Автовокзал',
+    'amenity_hospital': 'Больница', 'amenity_police': 'Полиция',
+    'tourism_hotel': 'Гостиница', 'tourism_motel': 'Мотель',
+    'leisure_sports_centre': 'Спорткомплекс', 'leisure_stadium': 'Стадион',
+    'landuse_industrial': 'Промзона', 'man_made_works': 'Завод',
+    'office_company': 'Офис компании', 'office_industrial': 'Промышленный офис',
+    'place_village': 'Деревня', 'place_town': 'Город', 'place_city': 'Город',
+    'place_hamlet': 'Деревня', 'highway_service': 'Проезд'
+  };
+  const key = cls + '_' + t;
+  if (map[key]) return map[key];
+  if (cls === 'shop') return 'Магазин';
+  if (cls === 'amenity') return 'Сервис';
+  if (cls === 'building') return 'Здание';
+  if (cls === 'tourism') return 'Место отдыха';
+  return t ? t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, ' ') : 'Место';
+}
+function sugIcon(cls, t) {
+  if (cls === 'shop') return '🛒';
+  if (cls === 'amenity' && (t === 'fuel' || t === 'charging_station')) return '⛽';
+  if (cls === 'amenity' && t === 'pharmacy') return '💊';
+  if (cls === 'amenity' && (t === 'bank' || t === 'atm')) return '🏦';
+  if (cls === 'amenity' && (t === 'cafe' || t === 'restaurant' || t === 'fast_food')) return '☕';
+  if (cls === 'amenity' && t === 'marketplace') return '🏬';
+  if (cls === 'tourism') return '🏨';
+  if (cls === 'landuse' || cls === 'man_made') return '🏭';
+  if (cls === 'building' || cls === 'place') return '🏠';
+  return '📍';
+}
+function sugAddrParts(it) {
+  const a = it.address || {};
+  const nm = it.name || (it.display_name || '').split(',')[0];
+  const road = [a.pedestrian, a.road, a.residential, a.hamlet].filter(Boolean)[0] || '';
+  const addr1 = (road + (a.house_number ? (road ? ' ' : '') + a.house_number : '')) || '';
+  const city = a.city || a.town || a.village || a.municipality || a.suburb || '';
+  const sub = [sugTypeRu(it), [addr1, city].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+  return { name: nm, addr1: addr1, city: city, sub: sub, addr: a };
+}
 function renderNameSug() {
   const box = $('pName'), sug = $('pNameSug');
   if (!box || !sug) return;
-  const q = box.value.trim().toLowerCase();
-  if (!q) { sug.style.display = 'none'; return; }
-  const list = DATA.filter(function(p) {
-    return (p.name || '').toLowerCase().indexOf(q) >= 0;
+  const q = box.value.trim();
+  const myId = ++NAME_SUG_SEQ;
+  if (q.length < 2) { sug.style.display = 'none'; return; }
+  const ql = q.toLowerCase();
+  /* свои точки — как раньше */
+  const own = DATA.filter(function(p) {
+    return (p.name || '').toLowerCase().indexOf(ql) >= 0;
   }).slice(0, 5);
-  if (!list.length) { sug.style.display = 'none'; return; }
-  sug._list = list;
-  sug.innerHTML = '<div class="sugitem" style="cursor:default;background:#fff7e6;color:#8a6d3b;font-size:12px;">Такая точка уже есть — нажмите, чтобы посмотреть на карте:</div>' +
-    list.map(function(p, i) {
-      return '<div class="sugitem" onclick="pickNameSug(' + i + ')"><b>' + esc(p.name) + '</b>' +
-        '<span class="sugsub">' + esc([p.city, p.address].filter(Boolean).join(', ')) + '</span></div>';
+  NAME_SUG_OWN = own;
+  let html = '';
+  if (own.length) {
+    html += '<div class="sugitem" style="cursor:default;background:#fff7e6;color:#8a6d3b;font-size:12px;">Такая точка уже есть — нажмите, чтобы посмотреть на карте:</div>';
+    html += own.map(function(p, i) {
+      return '<div class="sugitem" onclick="pickNameSug(' + i + ')"><span class="sugmain"><b>' + esc(p.name) + '</b>' +
+        '<span class="sugsub">' + esc([p.city, p.address].filter(Boolean).join(', ')) + '</span></span></div>';
     }).join('');
-  sug.style.display = 'block';
+  }
+  sug.innerHTML = html;
+  sug.style.display = html ? 'block' : 'none';
+  /* места с карты (OpenStreetMap) — как в Яндекс Картах */
+  const cc = $('pCountry').value === 'Беларусь' ? 'by' : ($('pCountry').value === 'Россия' ? 'ru' : '');
+  let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=ru&limit=8&q=' + encodeURIComponent(q);
+  if (cc) url += '&countrycodes=' + cc;
+  setTimeout(function() {
+    if (myId !== NAME_SUG_SEQ) return;
+    fetch(url).then(function(r) { return r.json(); }).then(function(arr) {
+      if (myId !== NAME_SUG_SEQ) return;
+      if (!Array.isArray(arr)) arr = [];
+      const ext = arr.filter(function(it) {
+        return (it.display_name || '').toLowerCase().indexOf(ql) >= 0;
+      });
+      NAME_SUG_EXT = ext;
+      if (!ext.length) { sug.style.display = html ? 'block' : 'none'; return; }
+      let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
+      h2 += ext.map(function(it, i) {
+        const parts = sugAddrParts(it);
+        return '<div class="sugitem sugmap" onclick="pickMapSug(' + i + ')"><span class="sugicon">' + sugIcon(it.class, it.type) + '</span>' +
+          '<span class="sugmain"><b>' + esc(parts.name) + '</b><span class="sugsub">' + esc(parts.sub) + '</span></span></div>';
+      }).join('');
+      sug.innerHTML = html + h2;
+      sug.style.display = 'block';
+    }).catch(function() {
+      if (myId !== NAME_SUG_SEQ) return;
+      sug.style.display = html ? 'block' : 'none';
+    });
+  }, 400);
 }
 function pickNameSug(i) {
   const sug = $('pNameSug');
-  const p = sug._list && sug._list[i];
+  const p = NAME_SUG_OWN && NAME_SUG_OWN[i];
   sug.style.display = 'none';
   if (!p) return;
   closeAdd();
   if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
   setTimeout(function(){ focusPoint(p); }, 150);
+}
+function pickMapSug(i) {
+  const sug = $('pNameSug');
+  const it = NAME_SUG_EXT && NAME_SUG_EXT[i];
+  sug.style.display = 'none';
+  if (!it) return;
+  const parts = sugAddrParts(it);
+  const lat = parseFloat(it.lat), lng = parseFloat(it.lon);
+  $('pName').value = parts.name;
+  if (parts.city) $('pCity').value = parts.city;
+  if (parts.addr1) $('pAddress').value = parts.addr1;
+  if ($('pCountry').value === 'Беларусь' && parts.addr.state) {
+    const opts = $('pOblast').options;
+    for (let k = 0; k < opts.length; k++) {
+      if (opts[k].text === parts.addr.state || parts.addr.state.indexOf(opts[k].text) >= 0) {
+        $('pOblast').value = opts[k].value; break;
+      }
+    }
+  }
+  if ($('pCountry').value === 'Россия' && parts.addr.state) $('pRegion').value = parts.addr.state;
+  $('pLat').value = lat.toFixed(6);
+  $('pLng').value = lng.toFixed(6);
+  $('geoHint').textContent = ' — место найдено на карте: ' + (it.display_name || parts.name);
+  showPickedOnMap(lat, lng, parts.name, parts.sub);
+}
+function showPickedOnMap(lat, lng, name, sub) {
+  if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
+  setTimeout(function() {
+    if (!map || !markersLayer) return;
+    map.setView([lat, lng], 16);
+    TMP_MARK_DATA = { lat: lat, lng: lng, name: name, sub: sub };
+    TMP_MARK = drawTmpMark(false);
+    if (TMP_MARK) TMP_MARK.openPopup();
+  }, 150);
+}
+function drawTmpMark(openPop) {
+  if (!markersLayer || !TMP_MARK_DATA) return null;
+  if (TMP_MARK) markersLayer.removeLayer(TMP_MARK);
+  const m = L.circleMarker([TMP_MARK_DATA.lat, TMP_MARK_DATA.lng], {
+    radius: 12, color: '#fff', weight: 3,
+    fillColor: '#1e88e5', fillOpacity: 0.95
+  }).addTo(markersLayer);
+  m.bindPopup('<b>' + esc(TMP_MARK_DATA.name) + '</b>' +
+    (TMP_MARK_DATA.sub ? '<br>' + esc(TMP_MARK_DATA.sub) : '') +
+    '<br><button class="btn" style="margin-top:6px;padding:6px 10px;font-size:13px;" onclick="openAdd()">✓ Добавить эту точку</button>');
+  return m;
 }
 /* прячем подсказки, когда кликают мимо них */
 document.addEventListener('click', function(e) {
@@ -1372,6 +1514,7 @@ function renderMap() {
       ]);
     }
   }
+  if (TMP_MARK_DATA) TMP_MARK = drawTmpMark();
 }
 function toggleMap() {
   const on = $('mapwrap').classList.toggle('fullscreen');
@@ -1687,6 +1830,7 @@ function geocodeAddress(data) {
 }
 
 function savePointData(data) {
+  TMP_MARK_DATA = null;
   data.cars = 0; data.onRamp = 0; data.queue = 0;
   data.freeRamps = data.ramps; data.status = 'free';
   data.people = []; data.avgStars = 0; data.votes = 0; data.avgMin = 0; data.cntCars = 0;
@@ -3565,6 +3709,6 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v55");</script>
+<script>console.log("Свободная рампа — версия v57");</script>
 </body>
 </html>
