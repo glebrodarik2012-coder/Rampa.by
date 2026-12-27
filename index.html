@@ -1,4 +1,4 @@
-<!-- rebuild -->
+<!-- rebuild v56 -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -37,6 +37,16 @@
   .topbar .saved { font-size: 11px; color: #27ae60; }
   .toolbar { padding: 10px 16px 0; max-width: 720px; }
   .searchrow { padding: 10px 16px; max-width: 1400px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  .searchwrap { position: relative; flex: 1; min-width: 220px; display: flex; }
+  .searchwrap input { width: 100%; }
+  .namewrap { position: relative; }
+  .sugbox { position: absolute; top: 100%; left: 0; right: 0; z-index: 6000; background: #fff;
+            border: 1px solid #cfd8e0; border-radius: 10px; box-shadow: 0 6px 16px rgba(0,0,0,.18);
+            max-height: 260px; overflow-y: auto; margin-top: 4px; }
+  .sugitem { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #eef2f6; font-size: 14px; }
+  .sugitem:last-child { border-bottom: none; }
+  .sugitem:active { background: #eaf2f8; }
+  .sugitem .sugsub { display: block; font-size: 12px; color: #777; }
   #searchBox { flex: 1; min-width: 220px; padding: 11px 14px; border: 1px solid #cfd8e0; border-radius: 10px;
                font-size: 15px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
   #searchBox:focus { outline: none; border-color: #3498db; }
@@ -366,7 +376,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v55</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v56</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -379,8 +389,11 @@ window.addEventListener('popstate', function() {
 
 <!-- Строка поиска точек и кнопка добавления: над списком точек -->
 <div class="searchrow">
-  <input id="searchBox" placeholder="🔍 Поиск точек: название, город, адрес..."
-         oninput="applyFilter()">
+  <div class="searchwrap">
+    <input id="searchBox" placeholder="🔍 Поиск точек: название, город, адрес..."
+           oninput="applyFilter();renderSearchSug()" autocomplete="off">
+    <div id="searchSug" class="sugbox" style="display:none"></div>
+  </div>
   <button class="btn btn-add" onclick="openAdd()" style="flex-shrink:0;margin:0;">➕ Добавить точку</button>
 </div>
 
@@ -469,7 +482,11 @@ window.addEventListener('popstate', function() {
     <b>Новая точка приёма</b>
     <div id="addForm">
       <label>Название точки *</label>
-      <input id="pName" placeholder="Например: Склад Западный">
+      <div class="namewrap">
+        <input id="pName" placeholder="Например: Склад Западный"
+               oninput="renderNameSug()" autocomplete="off">
+        <div id="pNameSug" class="sugbox" style="display:none"></div>
+      </div>
       <label>Страна *</label>
       <select id="pCountry" onchange="toggleCountry()">
         <option value="Беларусь" selected>Беларусь</option>
@@ -507,7 +524,7 @@ window.addEventListener('popstate', function() {
         <div><label>Рампы</label><input id="pRamps" type="number" min="1" value="1"></div>
       </div>
          <input type="hidden" id="pLat"><input type="hidden" id="pLng">
-      <button class="btn btn-fs" style="margin-top:10px;" onclick="pickOnMap()">🗺 Уточнить на карте (если адрес не нашёлся)</button>
+      <button class="btn btn-fs" style="margin-top:10px;" onclick="pickOnMap()">🗺 Указать на карте (если адрес не нашёлся)</button>
       <span id="geoHint" style="font-size:12px;color:#777"></span>
      <div id="addErr" style="color:#e74c3c;font-size:14px"></div>
            <div style="display:flex;gap:8px;margin-top:10px;">
@@ -1223,7 +1240,82 @@ function fillCities() {
   if (prev && set[prev]) sel.value = prev;
   applyFilter();
 }
-function applyFilter() { renderPoints(); renderMap(); }
+function applyFilter() { renderPoints(); renderMap(); renderSearchSug(); }
+
+/* ---------- Подсказки при поиске (как в Яндекс Картах) ---------- */
+function sugListFor(q) {
+  return DATA.filter(function(p) {
+    return [p.name, p.city, p.address].filter(Boolean).join(' ').toLowerCase().indexOf(q) >= 0;
+  }).slice(0, 8);
+}
+function renderSearchSug() {
+  const box = $('searchBox'), sug = $('searchSug');
+  if (!box || !sug) return;
+  const q = box.value.trim().toLowerCase();
+  if (!q) { sug.style.display = 'none'; return; }
+  const list = sugListFor(q);
+  if (!list.length) { sug.style.display = 'none'; return; }
+  sug._list = list;
+  sug.innerHTML = list.map(function(p, i) {
+    return '<div class="sugitem" onclick="pickSug(' + i + ')"><b>' + esc(p.name) + '</b>' +
+      '<span class="sugsub">' + esc([p.city, p.address].filter(Boolean).join(', ')) + '</span></div>';
+  }).join('');
+  sug.style.display = 'block';
+}
+function pickSug(i) {
+  const sug = $('searchSug');
+  const p = sug._list && sug._list[i];
+  if (!p) { sug.style.display = 'none'; return; }
+  $('searchBox').value = p.name;
+  applyFilter();
+  sug.style.display = 'none';
+  if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
+  setTimeout(function(){ focusPoint(p); }, 150);
+}
+function focusPoint(p) {
+  if (!map || !markersLayer) return;
+  map.setView([p.lat, p.lng], 15);
+  markersLayer.eachLayer(function(m) {
+    if (m._srPoint === p) m.openPopup();
+  });
+}
+
+/* ---------- Подсказки названия при добавлении точки ---------- */
+function renderNameSug() {
+  const box = $('pName'), sug = $('pNameSug');
+  if (!box || !sug) return;
+  const q = box.value.trim().toLowerCase();
+  if (!q) { sug.style.display = 'none'; return; }
+  const list = DATA.filter(function(p) {
+    return (p.name || '').toLowerCase().indexOf(q) >= 0;
+  }).slice(0, 5);
+  if (!list.length) { sug.style.display = 'none'; return; }
+  sug._list = list;
+  sug.innerHTML = '<div class="sugitem" style="cursor:default;background:#fff7e6;color:#8a6d3b;font-size:12px;">Такая точка уже есть — нажмите, чтобы посмотреть на карте:</div>' +
+    list.map(function(p, i) {
+      return '<div class="sugitem" onclick="pickNameSug(' + i + ')"><b>' + esc(p.name) + '</b>' +
+        '<span class="sugsub">' + esc([p.city, p.address].filter(Boolean).join(', ')) + '</span></div>';
+    }).join('');
+  sug.style.display = 'block';
+}
+function pickNameSug(i) {
+  const sug = $('pNameSug');
+  const p = sug._list && sug._list[i];
+  sug.style.display = 'none';
+  if (!p) return;
+  closeAdd();
+  if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
+  setTimeout(function(){ focusPoint(p); }, 150);
+}
+/* прячем подсказки, когда кликают мимо них */
+document.addEventListener('click', function(e) {
+  const w1 = document.querySelector('.searchwrap');
+  const s1 = $('searchSug');
+  if (s1 && w1 && s1.style.display === 'block' && !w1.contains(e.target)) s1.style.display = 'none';
+  const w2 = document.querySelector('.namewrap');
+  const s2 = $('pNameSug');
+  if (s2 && w2 && s2.style.display === 'block' && !w2.contains(e.target)) s2.style.display = 'none';
+});
 
 /* ---------- Карта ---------- */
 function loadMap() {
@@ -1259,14 +1351,15 @@ function renderMap() {
   if (!map || !markersLayer) return;
   markersLayer.clearLayers();
   filteredPoints().forEach(function(p) {
-    L.circleMarker([p.lat, p.lng], {
+    const marker = L.circleMarker([p.lat, p.lng], {
       radius: 10, color: '#fff', weight: 2,
       fillColor: COLORS[p.status], fillOpacity: 0.95
-    }).addTo(markersLayer)
-      .bindPopup('<b>'+esc(p.name)+'</b><br>'+esc(p.city)+
+    }).addTo(markersLayer);
+    marker.bindPopup('<b>'+esc(p.name)+'</b><br>'+esc(p.city)+
         (p.phone ? '<br>📞 <a href="tel:'+esc(p.phone)+'">'+esc(p.phone)+'</a>' : '')+
         '<br>Машин: '+p.cars+' · свободно рамп: <b>'+p.freeRamps+'</b> · в очереди: '+p.queue)
       .on('click', function(){ openChat(p); });
+    marker._srPoint = p;
   });
   if (DATA.length) {
     const pts = filteredPoints();
@@ -1524,7 +1617,7 @@ function openAdd() {
   $('addErr').textContent = '';
   srShow('addModal');
 }
-function closeAdd(){ srHide('addModal'); }
+function closeAdd(){ srHide('addModal'); const s = $('pNameSug'); if (s) s.style.display = 'none'; }
  /* кнопка «Нету»: у точки нет номера телефона */
 function setNoPhone() {
   $('pPhone').value = '';
@@ -1579,7 +1672,7 @@ function geocodeAddress(data) {
     .then(function(r){ return r.json(); })
     .then(function(arr) {
       if (!arr || !arr.length) {
-        $('addErr').textContent = 'Адрес не нашёлся на карте. Уточните написание или нажмите «Уточнить на карте».';
+        $('addErr').textContent = 'Адрес не нашёлся на карте. Уточните написание или нажмите «Указать на карте».';
         return;
       }
       data.lat = parseFloat(arr[0].lat);
@@ -1589,7 +1682,7 @@ function geocodeAddress(data) {
       savePointData(data);
     })
     .catch(function() {
-      $('addErr').textContent = 'Не удалось найти адрес. Попробуйте ещё раз или нажмите «Уточнить на карте».';
+      $('addErr').textContent = 'Не удалось найти адрес. Попробуйте ещё раз или нажмите «Указать на карте».';
     });
 }
 
