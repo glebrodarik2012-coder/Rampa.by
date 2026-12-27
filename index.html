@@ -1,4 +1,4 @@
-<!-- rebuild v59 -->
+<!-- rebuild v60 -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -381,7 +381,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v59</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v60</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1289,7 +1289,6 @@ function focusPoint(p) {
 var NAME_SUG_SEQ = 0;
 var NAME_SUG_OWN = [];
 var NAME_SUG_EXT = [];
-var AUTOLOOK_LAST = '';
 var TMP_MARK = null;
 var TMP_MARK_DATA = null;
 function sugTypeRu(it) {
@@ -1350,11 +1349,9 @@ function renderNameSug() {
   if (!box || !sug) return;
   const q = box.value.trim();
   const myId = ++NAME_SUG_SEQ;
+  $('geoHint').textContent = '';
   if (q.length < 2) { sug.style.display = 'none'; return; }
   const ql = q.toLowerCase();
-  /* при новом наборе убираем старую пометку, чтобы не висела от прошлого выбора */
-  const gh = $('geoHint');
-  if (gh) gh.textContent = '';
   /* свои точки — как раньше */
   const own = DATA.filter(function(p) {
     return (p.name || '').toLowerCase().indexOf(ql) >= 0;
@@ -1370,65 +1367,31 @@ function renderNameSug() {
   }
   sug.innerHTML = html;
   sug.style.display = html ? 'block' : 'none';
-  /* места с карты (OpenStreetMap) — как в Яндекс Картах */
+  /* места с карты: сначала организации (телефон и часы в комплекте), потом улицы и деревни */
   const cc = $('pCountry').value === 'Беларусь' ? 'by' : ($('pCountry').value === 'Россия' ? 'ru' : '');
-  let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=ru&limit=10&dedupe=1&q=' + encodeURIComponent(q);
-  if (cc) url += '&countrycodes=' + cc;
   setTimeout(function() {
     if (myId !== NAME_SUG_SEQ) return;
-    fetch(url).then(function(r) { return r.json(); }).then(function(arr) {
+    const baseHtml = html;
+    let pois = [];
+    overpassName(q).then(function(list) {
+      if (myId !== NAME_SUG_SEQ) return [];
+      pois = list || [];
+      return nominatimSearch(q, cc, ql);
+    }).catch(function(){ return []; }).then(function(ext) {
       if (myId !== NAME_SUG_SEQ) return;
-      if (!Array.isArray(arr)) arr = [];
-      let ext = arr.filter(function(it) {
-        return (it.display_name || '').toLowerCase().indexOf(ql) >= 0;
-      });
-      /* сначала организации — магазины, АЗС, кафе: у них есть телефон и часы.
-         Деревни и города (place) уходят в конец и только если организаций нет */
-      const isPlace = function(it) { return it.class === 'place'; };
-      const orgs = ext.filter(function(it) { return !isPlace(it); });
-      const places = ext.filter(isPlace);
-      const score = function(it) {
-        const nm = (it.name || '').toLowerCase();
-        if (nm === ql) return 0;
-        if (nm.indexOf(ql) === 0 || ql.indexOf(nm) === 0) return 1;
-        return 2;
-      };
-      orgs.sort(function(a, b) { return score(a) - score(b); });
-      const seen = {};
-      ext = orgs.filter(function(it) {
-        const k = ((it.name || it.display_name || '') + '|' + it.lat + ',' + it.lon).slice(0, 80);
-        if (seen[k]) return false; seen[k] = 1; return true;
-      }).concat(places.slice(0, 2));
-      NAME_SUG_EXT = ext;
-      if (!ext.length) { sug.style.display = html ? 'block' : 'none'; return; }
-      /* даже если подсказку не выбирали: если первое совпадение — организация
-         с похожим названием и поля пусты, сами тянем телефон и часы с карты */
-      const top = orgs[0];
-      if (top) {
-        const tnm = (top.name || '').toLowerCase();
-        const noFill = !$('pPhone').value.trim() && !$('pOpen').value.trim() && !$('pClose').value.trim();
-        const akey = top.lat + ',' + top.lon;
-        if (tnm && noFill && (tnm.indexOf(ql) >= 0 || ql.indexOf(tnm) >= 0) && AUTOLOOK_LAST !== akey) {
-          AUTOLOOK_LAST = akey;
-          const hintNow = $('geoHint');
-          if (hintNow) hintNow.textContent = '— ищем телефон и часы работы на карте…';
-          setTimeout(function() {
-            if (myId !== NAME_SUG_SEQ) return;
-            lookupPlaceInfo(parseFloat(top.lat), parseFloat(top.lon), top.name);
-          }, 300);
-        }
-      }
+      const merged = pois.concat(ext || []);
+      NAME_SUG_EXT = merged;
+      if (!merged.length) { sug.style.display = baseHtml ? 'block' : 'none'; return; }
       let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
-      h2 += ext.map(function(it, i) {
+      h2 += merged.map(function(it, i) {
         const parts = sugAddrParts(it);
+        const tag = it._phone ? ' <span style="color:#1e8449;font-size:11px">📞 телефон есть</span>' : '';
         return '<div class="sugitem sugmap" onclick="pickMapSug(' + i + ')"><span class="sugicon">' + sugIcon(it.class, it.type) + '</span>' +
-          '<span class="sugmain"><b>' + esc(parts.name) + '</b><span class="sugsub">' + esc(parts.sub) + '</span></span></div>';
+          '<span class="sugmain"><b>' + esc(parts.name) + '</b>' + tag +
+          '<span class="sugsub">' + esc(parts.sub) + '</span></span></div>';
       }).join('');
-      sug.innerHTML = html + h2;
+      sug.innerHTML = baseHtml + h2;
       sug.style.display = 'block';
-    }).catch(function() {
-      if (myId !== NAME_SUG_SEQ) return;
-      sug.style.display = html ? 'block' : 'none';
     });
   }, 200);
 }
@@ -1447,7 +1410,7 @@ function pickMapSug(i) {
   sug.style.display = 'none';
   if (!it) return;
   const parts = sugAddrParts(it);
-  const lat = parseFloat(it.lat), lng = parseFloat(it.lon);
+  const lat = parseFloat(it.lat), lng = parseFloat(it.lng);
   $('pName').value = parts.name;
   if (parts.city) $('pCity').value = parts.city;
   if (parts.addr1) $('pAddress').value = parts.addr1;
@@ -1462,9 +1425,92 @@ function pickMapSug(i) {
   if ($('pCountry').value === 'Россия' && parts.addr.state) $('pRegion').value = parts.addr.state;
   $('pLat').value = lat.toFixed(6);
   $('pLng').value = lng.toFixed(6);
-  $('geoHint').textContent = ' — место найдено на карте: ' + (it.display_name || parts.name);
-  lookupPlaceInfo(lat, lng, parts.name);
+  if (it._osm) {
+    /* телефон и часы уже приехали вместе с подсказкой */
+    const touched = [];
+    if (it._phone) { $('pPhone').value = it._phone; touched.push('телефон'); }
+    const oh = fmtOH(it._oh);
+    if (oh) { $('pOpen').value = oh.open; $('pClose').value = oh.close; touched.push('часы работы'); }
+    $('geoHint').textContent = ' — место найдено на карте: ' + [parts.name, parts.sub].filter(Boolean).join(', ') +
+      (touched.length ? ' — ' + touched.join(' и ') + ' подставлено с карты' : '');
+  } else {
+    $('geoHint').textContent = ' — место найдено на карте: ' + (it.display_name || parts.name);
+    lookupPlaceInfo(lat, lng, parts.name);
+  }
   showPickedOnMap(lat, lng, parts.name, parts.sub);
+}
+/* организации по названию: Overpass (OpenStreetMap), телефон и часы приходят сразу */
+function osmToSugItem(el) {
+  const t = el.tags || {};
+  let cls = 'place', ty = t.place || 'yes';
+  if (t.shop) { cls = 'shop'; ty = t.shop; }
+  else if (t.amenity) { cls = 'amenity'; ty = t.amenity; }
+  else if (t.tourism) { cls = 'tourism'; ty = t.tourism; }
+  else if (t.office) { cls = 'office'; ty = t.office; }
+  else if (t.leisure) { cls = 'leisure'; ty = t.leisure; }
+  else if (t.craft) { cls = 'craft'; ty = t.craft; }
+  else if (t.building && t.building !== 'yes') { cls = 'building'; ty = t.building; }
+  const lat = (el.lat !== undefined) ? el.lat : (el.center ? el.center.lat : 0);
+  const lng = (el.lon !== undefined) ? el.lon : (el.center ? el.center.lon : 0);
+  return { _osm: true, class: cls, type: ty,
+    name: t['name:ru'] || t.name || '',
+    lat: lat, lng: lng,
+    address: {
+      road: t['addr:street'] || '',
+      house_number: t['addr:housenumber'] || '',
+      city: t['addr:city'] || '',
+      town: t['addr:town'] || '',
+      village: t['addr:village'] || '',
+      state: t['addr:state'] || ''
+    },
+    _phone: t.phone || t['contact:phone'] || t['contact:mobile'] || '',
+    _oh: t.opening_hours || '' };
+}
+function overpassName(q) {
+  let c = { lat: 53.7, lng: 27.95 };
+  try { if (map && map.getCenter) { const cc = map.getCenter(); c.lat = cc.lat; c.lng = cc.lng; } } catch(e) {}
+  const rx = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const query = '[out:json][timeout:25];(nwr(around:50000,' + c.lat.toFixed(5) + ',' + c.lng.toFixed(5) +
+    ')["name"~"' + rx + '",i];);out tags center 25;';
+  const urls = ['https://overpass-api.de/api/interpreter?data=',
+                'https://overpass.kumi.systems/api/interpreter?data='];
+  return tryOverpass(0);
+  function tryOverpass(i) {
+    if (i >= urls.length) return Promise.resolve([]);
+    return fetch(urls[i] + encodeURIComponent(query))
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        const els = (d && d.elements) || [];
+        const seen = {}, out = [];
+        els.forEach(function(el) {
+          const t = el.tags || {};
+          if (!t.name && !t['name:ru']) return;
+          if (seen[el.type + el.id]) return;
+          seen[el.type + el.id] = 1;
+          out.push(osmToSugItem(el));
+        });
+        out.sort(function(a, b) { return osmRank(b) - osmRank(a); });
+        return out.slice(0, 8);
+      })
+      .catch(function() { return tryOverpass(i + 1); });
+  }
+  function osmRank(it) {
+    let r = 0;
+    if (it._phone) r += 4;
+    if (it._oh) r += 2;
+    if (it.class === 'shop' || it.class === 'amenity' || it.class === 'office') r += 3;
+    return r;
+  }
+}
+function nominatimSearch(q, cc, ql) {
+  let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=ru&limit=8&q=' + encodeURIComponent(q);
+  if (cc) url += '&countrycodes=' + cc;
+  return fetch(url).then(function(r) { return r.json(); }).then(function(arr) {
+    if (!Array.isArray(arr)) arr = [];
+    return arr.filter(function(it) {
+      return (it.display_name || '').toLowerCase().indexOf(ql) >= 0;
+    });
+  });
 }
 /* Телефон и часы работы с карты: Overpass (OpenStreetMap) */
 function fmtOH(oh) {
@@ -1485,23 +1531,16 @@ function fmtOH(oh) {
   return best;
 }
 function lookupPlaceInfo(lat, lng, name) {
-  lookupPlaceInfoR(lat, lng, name, 100);
-}
-function lookupPlaceInfoR(lat, lng, name, radius) {
   const q = '[out:json][timeout:10];(' +
-    'nwr(around:' + radius + ',' + lat + ',' + lng + ')["phone"];' +
-    'nwr(around:' + radius + ',' + lat + ',' + lng + ')["contact:phone"];' +
-    'nwr(around:' + radius + ',' + lat + ',' + lng + ')["opening_hours"];' +
+    'nwr(around:100,' + lat + ',' + lng + ')["phone"];' +
+    'nwr(around:100,' + lat + ',' + lng + ')["contact:phone"];' +
+    'nwr(around:100,' + lat + ',' + lng + ')["opening_hours"];' +
     ');out tags center 15;';
   fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))
     .then(function(r) { return r.json(); })
     .then(function(d) {
       const els = (d && d.elements) || [];
-      if (!els.length) {
-        /* рядом никто не отметился — расширяем круг поиска до 500 м */
-        if (radius < 500) lookupPlaceInfoR(lat, lng, name, 500);
-        return;
-      }
+      if (!els.length) return;
       const nl = (name || '').toLowerCase();
       let best = null;
       for (let k = 0; k < els.length; k++) {
@@ -1525,11 +1564,10 @@ function lookupPlaceInfoR(lat, lng, name, radius) {
       if (ph) { $('pPhone').value = ph; touched.push('телефон'); }
       if (oh) { $('pOpen').value = oh.open; $('pClose').value = oh.close; touched.push('часы работы'); }
       if (touched.length) {
-        const gh = $('geoHint');
-        if (gh) gh.textContent += ' — ' + touched.join(' и ') + ' подставлено с карты: ' + (t.name || best.id);
+        $('geoHint').textContent += ' — ' + touched.join(' и ') + ' подставлено с карты: ' + (t.name || best.id);
       }
     })
-    .catch(function() { if (radius < 500) lookupPlaceInfoR(lat, lng, name, 500); });
+    .catch(function() { /* не нашли — поля остаются пустыми */ });
 }
 function showPickedOnMap(lat, lng, name, sub) {
   if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
