@@ -1,4 +1,4 @@
-<!-- rebuild v74: точка в рисовалке — цветом из палитры (раньше была только белой) + подсказки имени точки только по заведениям: деревни, улицы и природа отсеиваются -->
+<!-- rebuild v75: точка в рисовалке — цветом из палитры (раньше была только белой) + подсказки имени точки только по заведениям: деревни, улицы и природа отсеиваются -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -396,7 +396,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v74</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v75</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1494,14 +1494,14 @@ function sugAddrParts(it) {
 /* ---------- Только заведения в подсказках ----------
    Магазины, ТЦ, кафе, рестораны, заправки, автосервисы, аптеки, банки,
    почта, пункты выдачи, гостиницы, склады. Деревни, улицы, районы,
-   города, реки и прочая природа в подсказки не попадают. */
+   города, реки, мемориалы и прочая природа в подсказки не попадают. */
 function isPoiSug(it) {
   const cls = (it.class || it.category || '').toLowerCase();
   const t = (it.type || '').toLowerCase();
   if (!cls) return false; /* без типа — не заведение, не показываем */
   const banCls = ['place','highway','boundary','natural','waterway','railway',
                   'public_transport','leisure','power','barrier','aeroway','route',
-                  'mountain_pass','building'];
+                  'mountain_pass','building','historic'];
   if (banCls.indexOf(cls) >= 0) return false;
   if (cls === 'landuse') return ['industrial','retail','commercial','warehouse'].indexOf(t) >= 0;
   if (cls === 'man_made') return ['warehouse','works','industrial','storage_tank'].indexOf(t) >= 0;
@@ -1511,7 +1511,8 @@ function isPoiSug(it) {
                         'recycling','hunting_stand'];
     return banAmenity.indexOf(t) < 0;
   }
-  /* shop, office, tourism, craft и прочие полезные типы — пропускаем */
+  /* shop, office, tourism, craft и прочие полезные типы — пропускаем.
+     historic (мемориалы, памятники, монументы, могилы, руины) — мимо */
   return true;
 }
 function renderNameSug() {
