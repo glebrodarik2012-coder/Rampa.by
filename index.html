@@ -1,4 +1,4 @@
-<!-- rebuild v71: дизлайки 👎 + удаление схем админами/авторами + колонка «Дизлайки» в таблице -->
+<!-- rebuild v73: мгновенный показ схем — кэш картинок в памяти + фоновая предзагрузка при открытии чата + спиннер, пока качается -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -252,6 +252,10 @@
   @media (max-width:700px) { #schemeCanvas { max-width:100%; } }
   .schemeViewImg { max-width:100%; max-height:70vh; border-radius:8px; display:block; margin:10px auto; }
   .schTabImg { max-width:100%; max-height:52vh; border-radius:8px; display:block; margin:8px auto; border:1px solid #dde3ea; }
+  img.schLoading { display:block; width:100%; max-width:640px; height:180px; margin:10px auto;
+    border:1px solid #dde3ea; border-radius:8px; background:#e4ecf4;
+    animation:schPulse 1.1s ease-in-out infinite; }
+  @keyframes schPulse { 0%,100% { background-color:#e4ecf4; } 50% { background-color:#cfdce8; } }
 </style>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -392,7 +396,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v72</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v73</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -541,7 +545,7 @@ window.addEventListener('popstate', function() {
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
         <button class="btn btn-in" id="schemeSaveBtn" onclick="saveScheme()">💾 Сохранить схему</button>
         <button class="btn btn-chat" id="schemeSendBtn" onclick="sendScheme()">📤 Отправить в чат</button>
-        <button class="btn" onclick="switchChatTab('msgs')"<button class="btn" id="schemeBackBtn" style="display:none;" onclick="backToSchemes()">🗺 К схемам</button>
+        <button class="btn" id="schemeBackBtn" style="display:none;" onclick="backToSchemes()">🗺 К схемам</button>
         <button class="btn" onclick="switchChatTab('msgs')">💬 К сообщениям</button>
       </div>
       
@@ -932,18 +936,21 @@ function driveThumb(url) {
   const id = driveId(url);
   return id ? SERVE_URL + '?id=' + id : url;
 }
-/* картинка схемы: сначала через приёмник (как аудио), при сбое — lh3-превью,
-   по клику открывается исходник на Диске */
-function loadSchemeImage(img, url) {
-  var id = driveId(url);
+/* картинка схемы: мгновенно из кэша браузера; если нет в кэше — качаем через приёмник,
+   при сбое — lh3-превью, по клику открывается исходник на Диске */
+var SCHEME_IMG = {};       /* id -> objectURL (картинка готова к показу) */
+var SCHEME_IMG_PEND = {};  /* id -> список ждущих загрузку колбэков */
+function schemeImgSpinner(img) {
   img.removeAttribute('src');
-  if (!id) { img.src = String(url || ''); return; }
-  img.onerror = function() {
-    img.onerror = null;
-    img.src = 'https://lh3.googleusercontent.com/d/' + id + '=w1600';
-    img.style.cursor = 'pointer';
-    img.onclick = function(){ window.open('https://drive.google.com/file/d/' + id + '/view', '_blank'); };
-  };
+  img.className = (img.className || '') + ' schLoading';
+}
+function schemeImgLoaded(img) {
+  img.className = (img.className || '').replace(/\bschLoading\b/g, '').trim();
+}
+function getSchemeImg(id, cb) {
+  if (SCHEME_IMG[id]) { cb(SCHEME_IMG[id], null); return; }
+  if (SCHEME_IMG_PEND[id]) { SCHEME_IMG_PEND[id].push(cb); return; }
+  SCHEME_IMG_PEND[id] = [cb];
   fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs())
     .then(function(r){ return r.json(); })
     .then(function(res) {
@@ -951,15 +958,42 @@ function loadSchemeImage(img, url) {
       var bin = atob(res.data);
       var bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      img.onerror = function() {
-        img.onerror = null;
-        img.src = 'https://lh3.googleusercontent.com/d/' + id + '=w1600';
-        img.style.cursor = 'pointer';
-        img.onclick = function(){ window.open('https://drive.google.com/file/d/' + id + '/view', '_blank'); };
-      };
-      img.src = URL.createObjectURL(new Blob([bytes], { type: res.mime || 'image/jpeg' }));
+      SCHEME_IMG[id] = URL.createObjectURL(new Blob([bytes], { type: res.mime || 'image/jpeg' }));
+      var keys = Object.keys(SCHEME_IMG);
+      if (keys.length > 40) { URL.revokeObjectURL(SCHEME_IMG[keys[0]]); delete SCHEME_IMG[keys[0]]; }
+      var waiters = SCHEME_IMG_PEND[id] || [];
+      delete SCHEME_IMG_PEND[id];
+      waiters.forEach(function(w){ w(SCHEME_IMG[id], null); });
     })
-    .catch(function() { try { img.onerror(); } catch(e) {} });
+    .catch(function(err) {
+      var waiters = SCHEME_IMG_PEND[id] || [];
+      delete SCHEME_IMG_PEND[id];
+      waiters.forEach(function(w){ w(null, err); });
+    });
+}
+function loadSchemeImage(img, url) {
+  var id = driveId(url);
+  if (!id) { schemeImgLoaded(img); img.src = String(url || ''); return; }
+  if (SCHEME_IMG[id]) { schemeImgLoaded(img); img.onerror = null; img.src = SCHEME_IMG[id]; return; }
+  schemeImgSpinner(img);
+  getSchemeImg(id, function(objUrl, err) {
+    schemeImgLoaded(img);
+    img.style.cursor = 'pointer';
+    img.onclick = function(){ window.open('https://drive.google.com/file/d/' + id + '/view', '_blank'); };
+    if (objUrl) { img.onerror = null; img.src = objUrl; }
+    else { img.src = 'https://lh3.googleusercontent.com/d/' + id + '=w1600'; }
+  });
+}
+/* фон-предзагрузка: качаем картинки схем заранее, чтобы вкладка открывалась мгновенно */
+function prefetchSchemeUrl(url) {
+  var id = driveId(url);
+  if (!id || SCHEME_IMG[id] || SCHEME_IMG_PEND[id]) return;
+  getSchemeImg(id, function(){});
+}
+function prefetchPointSchemes(p) {
+  try {
+    schemeSortedList(p).forEach(function(s){ prefetchSchemeUrl(s.url); });
+  } catch(e) {}
 }
 function driveAudio(url) {
   const id = driveId(url);
@@ -2161,6 +2195,7 @@ function openChatById(pointId) {
 }
 function openChat(p) {
   activePoint = p.id;
+  try { prefetchPointSchemes(p); } catch(e) {}
   $('chatTitle').textContent = 'Чат: ' + p.name;
   resetChatInputs();
   srShow('chatModal');
@@ -4299,6 +4334,7 @@ function renderSchemeView() {
   if (SCHV.idx >= list.length) SCHV.idx = 0;
   if (SCHV.idx < 0) SCHV.idx = list.length - 1;
   var s = list[SCHV.idx], many = list.length > 1;
+  list.forEach(function(sx){ prefetchSchemeUrl(sx.url); });
   loadSchemeImage($('schemeViewImg'), s.url);
   $('schemeViewCap').textContent = (p && p.name ? p.name + ' — ' : '') + 'рисовал: ' + s.by +
     (s.at ? ', ' + new Date(s.at).toLocaleString() : '');
@@ -4395,6 +4431,7 @@ function updateSchemeSavedBox() {
   var s = list[SCH_TAB.idx], many = list.length > 1;
   document.getElementById('stvTitle').textContent = '🗺 Схема заезда: ' + list.length;
   var img = document.getElementById('stvImg');
+  list.forEach(function(sx){ prefetchSchemeUrl(sx.url); });
   if (img.getAttribute('data-src') !== s.url) { img.setAttribute('data-src', s.url); loadSchemeImage(img, s.url); }
   document.getElementById('stvCap').textContent = (SCH_TAB.idx === 0 && many ? '⭐ Основная — ' : '') +
     'рисовал: ' + s.by + (s.at ? ', ' + new Date(s.at).toLocaleString() : '');
