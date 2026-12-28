@@ -1,4 +1,4 @@
-<!-- rebuild v78: поиск снова мгновенный и точный — регистр кириллицы учитывается (Overpass игнорирует флаг «без учёта регистра» для кириллицы), три источника отвечают параллельно и показываются по мере прихода, «и»/«і» равнозначны везде -->
+<!-- rebuild v79: поиск по названию ускорен в разы — запрос Overpass ищет по явным ключам («name», «name:ru», «name:be») вместо regex по всем ключам сразу, а область поиска — видимая часть карты плюс запас, зажатая до ~20 км, вместо прежнего радиуса 50 км -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -396,7 +396,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v78</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v79</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1771,9 +1771,34 @@ function overpassName(q) {
      «грин» -> «green», «белмаркет» -> «belmarket» */
   const rxLat = latify(q);
   const fullRx = (rxLat && rxLat !== q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) ? rx + '|' + rxLat : rx;
-  /* ищем по всем вариантам имени: русскому, белорусскому и основному */
-  const query = '[out:json][timeout:25];(nwr(around:50000,' + c.lat.toFixed(5) + ',' + c.lng.toFixed(5) +
-    ')[~"^name$|^name:ru$|^name:be$"~"' + fullRx + '",i];);out tags center 25;';
+  /* ищем по всем вариантам имени: русскому, белорусскому и основному.
+     Область — видимая часть карты (плюс запас), зажатая до ~20 км:
+     раньше радиус был 50 км, а поиск шёл regex'ом по ВСЕМ ключам сразу —
+     сервер перелопачивал миллионы имён и не успевал за 25 секунд (v79).
+     Теперь ключи явные («name», «name:ru», «name:be») — Overpass находит
+     их по индексу, и запрос отвечает за секунды */
+  let hdLat = 0.18, hdLng = 0.30;
+  try {
+    const gb = map && map.getBounds ? map.getBounds() : null;
+    if (gb) {
+      let s0, n0, w0, e0;
+      if (Array.isArray(gb) && Array.isArray(gb[0])) { s0 = gb[0][0]; w0 = gb[0][1]; n0 = gb[1][0]; e0 = gb[1][1]; }
+      else if (gb.getSouth) { s0 = gb.getSouth(); w0 = gb.getWest(); n0 = gb.getNorth(); e0 = gb.getEast(); }
+      if (isFinite(s0) && isFinite(n0)) {
+        hdLat = Math.abs(n0 - s0) / 2 + 0.005;
+        hdLng = Math.abs(e0 - w0) / 2 + 0.005;
+      }
+    }
+  } catch(e) {}
+  hdLat = Math.min(0.18, Math.max(0.03, hdLat));
+  hdLng = Math.min(0.30, Math.max(0.05, hdLng));
+  const area = '(' + (c.lat - hdLat).toFixed(5) + ',' + (c.lng - hdLng).toFixed(5) + ',' +
+               (c.lat + hdLat).toFixed(5) + ',' + (c.lng + hdLng).toFixed(5) + ')';
+  const query = '[out:json][timeout:15];(' +
+    'nwr' + area + '["name"~"' + fullRx + '",i];' +
+    'nwr' + area + '["name:ru"~"' + fullRx + '",i];' +
+    'nwr' + area + '["name:be"~"' + fullRx + '",i];' +
+    ');out tags center 15;';
   /* зеркала Overpass: первым — mail.ru (быстрый и стабильный из Беларуси),
      затем kumi, затем основной сервер — раньше список начинался именно
      с него, а он чаще всего молчит (v78) */
