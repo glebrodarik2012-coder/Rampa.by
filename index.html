@@ -1,4 +1,4 @@
-<!-- rebuild v75: точка в рисовалке — цветом из палитры (раньше была только белой) + подсказки имени точки только по заведениям: деревни, улицы и природа отсеиваются -->
+<!-- rebuild v76: точка в рисовалке — цветом из палитры (раньше была только белой) + подсказки имени точки только по заведениям: деревни, улицы и природа отсеиваются -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -396,7 +396,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v75</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v76</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1498,13 +1498,18 @@ function sugAddrParts(it) {
 function isPoiSug(it) {
   const cls = (it.class || it.category || '').toLowerCase();
   const t = (it.type || '').toLowerCase();
-  if (!cls) return false; /* без типа — не заведение, не показываем */
+  /* без ярлыка типа — пропускаем: Overpass часто отдаёт магазин или ТЦ
+     с именем, но без тега shop/amenity; раньше такое вычёркивалось и
+     «Грин», «Белмаркет» не находились (v76) */
+  if (!cls) return true;
   const banCls = ['place','highway','boundary','natural','waterway','railway',
                   'public_transport','leisure','power','barrier','aeroway','route',
-                  'mountain_pass','building','historic'];
+                  'mountain_pass','historic'];
   if (banCls.indexOf(cls) >= 0) return false;
+  /* из этих классов берём только полезное */
   if (cls === 'landuse') return ['industrial','retail','commercial','warehouse'].indexOf(t) >= 0;
   if (cls === 'man_made') return ['warehouse','works','industrial','storage_tank'].indexOf(t) >= 0;
+  if (cls === 'building') return ['retail','commercial','yes','supermarket','kiosk','office','civic'].indexOf(t) >= 0;
   if (cls === 'amenity') {
     const banAmenity = ['parking','bench','shelter','waste_basket','toilets','drinking_water',
                         'bicycle_parking','motorcycle_parking','fountain','waste_disposal',
@@ -1512,7 +1517,8 @@ function isPoiSug(it) {
     return banAmenity.indexOf(t) < 0;
   }
   /* shop, office, tourism, craft и прочие полезные типы — пропускаем.
-     historic (мемориалы, памятники, монументы, могилы, руины) — мимо */
+     place (деревни, города), highway (улицы), historic (мемориалы,
+     памятники, монументы, могилы, руины), природа — всё мимо */
   return true;
 }
 function renderNameSug() {
@@ -1642,18 +1648,21 @@ function pickMapSug(i) {
 /* организации по названию: Overpass (OpenStreetMap), телефон и часы приходят сразу */
 function osmToSugItem(el) {
   const t = el.tags || {};
-  let cls = 'place', ty = t.place || 'yes';
-  if (t.shop) { cls = 'shop'; ty = t.shop; }
+  /* класс известен только из реальных тегов; без тега типа — пусто:
+     имя есть, а ярлыка нет (так часто размечены ТЦ и магазины), вычёркивать такое нельзя */
+  let cls = '', ty = '';
+  if (t.place) { cls = 'place'; ty = t.place; }
+  else if (t.shop) { cls = 'shop'; ty = t.shop; }
   else if (t.amenity) { cls = 'amenity'; ty = t.amenity; }
   else if (t.tourism) { cls = 'tourism'; ty = t.tourism; }
   else if (t.office) { cls = 'office'; ty = t.office; }
   else if (t.leisure) { cls = 'leisure'; ty = t.leisure; }
   else if (t.craft) { cls = 'craft'; ty = t.craft; }
-  else if (t.building && t.building !== 'yes') { cls = 'building'; ty = t.building; }
+  else if (t.building) { cls = 'building'; ty = t.building; }
   const lat = (el.lat !== undefined) ? el.lat : (el.center ? el.center.lat : 0);
   const lng = (el.lon !== undefined) ? el.lon : (el.center ? el.center.lon : 0);
   return { _osm: true, class: cls, type: ty,
-    name: t['name:ru'] || t.name || '',
+    name: t['name:ru'] || t.name || t['name:be'] || '',
     lat: lat, lng: lng,
     address: {
       road: t['addr:street'] || '',
@@ -1669,9 +1678,13 @@ function osmToSugItem(el) {
 function overpassName(q) {
   let c = { lat: 53.7, lng: 27.95 };
   try { if (map && map.getCenter) { const cc = map.getCenter(); c.lat = cc.lat; c.lng = cc.lng; } } catch(e) {}
-  const rx = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let rx = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /* белорусская «і» приравнивается к русской «и» и наоборот:
+     «Васильки» найдёт и по «Васількі» (v76) */
+  rx = rx.replace(/[иі]/g, '[иі]');
+  /* ищем по всем вариантам имени: русскому, белорусскому и основному */
   const query = '[out:json][timeout:25];(nwr(around:50000,' + c.lat.toFixed(5) + ',' + c.lng.toFixed(5) +
-    ')["name"~"' + rx + '",i];);out tags center 25;';
+    ')[~"^name$|^name:ru$|^name:be$"~"' + rx + '",i];);out tags center 25;';
   const urls = ['https://overpass-api.de/api/interpreter?data=',
                 'https://overpass.kumi.systems/api/interpreter?data='];
   return tryOverpass(0);
