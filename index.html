@@ -1,4 +1,4 @@
-<!-- rebuild v76: точка в рисовалке — цветом из палитры (раньше была только белой) + подсказки имени точки только по заведениям: деревни, улицы и природа отсеиваются -->
+<!-- rebuild v77: поиск снова мгновенный и точный — регистр кириллицы учитывается (Overpass игнорирует флаг «без учёта регистра» для кириллицы), три источника отвечают параллельно и показываются по мере прихода, «и»/«і» равнозначны везде -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -396,7 +396,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v76</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v77</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1582,21 +1582,39 @@ function renderNameSug() {
       sug.style.display = 'block';
       let done = false;
       const t = setTimeout(function() {
-        if (!done && myId === NAME_SUG_SEQ) showNone();
+        if (!done && !shown && myId === NAME_SUG_SEQ) { done = true; showNone(); }
       }, 8000);
-      Promise.all([
-        Promise.resolve().then(function() { return overpassName(q); }).catch(function() { return []; }),
-        Promise.resolve().then(function() { return nominatimSearch(q, cc, ql); }).catch(function() { return []; })
-      ]).then(function(res) {
-        done = true; clearTimeout(t);
-        if (myId !== NAME_SUG_SEQ) return;
-        const merged = (res[0] || []).concat(res[1] || []).map(function(it) {
+      /* три источника работают параллельно, показываем то, что пришло,
+         не дожидаясь остальных: Photon и Nominatim отвечают за секунду,
+         Overpass может думать до 25 секунд (v77) */
+      let pending = 3, shown = false;
+      const parts = { ov: null, nom: null, ph: null };
+      function mergedAll() {
+        return dedupeRows((parts.ov || []).concat(parts.nom || [], parts.ph || []).map(function(it) {
           if (it.lng === undefined && it.lon !== undefined) it.lng = it.lon;
           return it;
-        }).filter(isPoiSug);
-        NAME_CACHE[ck] = merged;
-        renderExt(merged);
-      }).catch(function() { done = true; clearTimeout(t); showNone(); });
+        }).filter(isPoiSug));
+      }
+      function arrived(part, arr) {
+        parts[part] = arr || [];
+        pending -= 1;
+        if (myId !== NAME_SUG_SEQ) { done = true; clearTimeout(t); return; }
+        const m = mergedAll();
+        if (m.length) {
+          shown = true;
+          NAME_CACHE[ck] = m;
+          renderExt(m);
+        } else if (pending === 0) {
+          done = true; clearTimeout(t);
+          showNone();
+        }
+      }
+      Promise.resolve().then(function() { return overpassName(q); })
+        .then(function(r) { arrived('ov', r); }).catch(function() { arrived('ov', []); });
+      Promise.resolve().then(function() { return nominatimSearch(q, cc, ql); })
+        .then(function(r) { arrived('nom', r); }).catch(function() { arrived('nom', []); });
+      Promise.resolve().then(function() { return photonSearch(q, ql); })
+        .then(function(r) { arrived('ph', r); }).catch(function() { arrived('ph', []); });
     } catch (e) { showNone(); }
   }, 120);
 }
@@ -1675,13 +1693,43 @@ function osmToSugItem(el) {
     _phone: t.phone || t['contact:phone'] || t['contact:mobile'] || '',
     _oh: t.opening_hours || '' };
 }
+/* «и» и «і» равнозначны: если в запросе есть одна из букв, пробуем и второй
+   вариант написания — «Васильки» найдёт и «Васількі» на всех источниках (v77) */
+function nameVariants(q) {
+  if (/[иИіІ]/.test(q)) {
+    const sw = q.replace(/[и]/g, 'і').replace(/[И]/g, 'І')
+                .replace(/[і]/g, 'и').replace(/[І]/g, 'И');
+    if (sw !== q) return [q, sw];
+  }
+  return [q];
+}
+function dedupeRows(arr) {
+  const seen = {}, out = [];
+  (arr || []).forEach(function(it) {
+    if (!it) return;
+    const nm = ((it.display_name || '').split(',')[0] || '').trim().toLowerCase();
+    const la = Number(it.lat), ln = Number(it.lng !== undefined ? it.lng : it.lon);
+    const k = (isFinite(la) && isFinite(ln))
+      ? nm + '@' + la.toFixed(4) + ',' + ln.toFixed(4)
+      : nm + '@' + Math.random();
+    if (seen[k]) return;
+    seen[k] = 1; out.push(it);
+  });
+  return out;
+}
 function overpassName(q) {
   let c = { lat: 53.7, lng: 27.95 };
   try { if (map && map.getCenter) { const cc = map.getCenter(); c.lat = cc.lat; c.lng = cc.lng; } } catch(e) {}
   let rx = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  /* белорусская «і» приравнивается к русской «и» и наоборот:
-     «Васильки» найдёт и по «Васількі» (v76) */
-  rx = rx.replace(/[иі]/g, '[иі]');
+  /* один проход: каждая кириллическая буква разворачивается в пару
+     «строчная/заглавная» — Overpass игнорирует флаг «без учёта регистра»
+     для кириллицы, поэтому «грин» не находил «ТЦ Грин» (v77);
+     «и» и «і» совпадают в обе стороны (v76) */
+  rx = rx.replace(/[а-яёА-ЯЁіїІЇ]/g, function(ch) {
+    if (ch === 'и' || ch === 'И' || ch === 'і' || ch === 'І') return '[иИіІ]';
+    const lo = ch.toLowerCase(), up = ch.toUpperCase();
+    return lo === up ? ch : '[' + lo + up + ']';
+  });
   /* ищем по всем вариантам имени: русскому, белорусскому и основному */
   const query = '[out:json][timeout:25];(nwr(around:50000,' + c.lat.toFixed(5) + ',' + c.lng.toFixed(5) +
     ')[~"^name$|^name:ru$|^name:be$"~"' + rx + '",i];);out tags center 25;';
@@ -1716,6 +1764,19 @@ function overpassName(q) {
   }
 }
 function nominatimSearch(q, cc, ql) {
+  const vqs = nameVariants(q);
+  const qls = vqs.map(function(s) { return s.toLowerCase(); });
+  return Promise.all(vqs.map(function(qv) {
+    return nominatimOne(qv, cc, qls).catch(function() { return null; });
+  })).then(function(res) {
+    const ok = res.filter(Array.isArray);
+    if (!ok.length) throw new Error('nominatim failed');
+    let all = [];
+    ok.forEach(function(a) { all = all.concat(a); });
+    return dedupeRows(all);
+  }).catch(function() { return photonSearch(q, ql); });
+}
+function nominatimOne(q, cc, qls) {
   let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=ru&limit=8&q=' + encodeURIComponent(q);
   if (cc) url += '&countrycodes=' + cc;
   return fetch(url).then(function(r) {
@@ -1724,11 +1785,23 @@ function nominatimSearch(q, cc, ql) {
   }).then(function(arr) {
     if (!Array.isArray(arr)) arr = [];
     return arr.filter(function(it) {
-      return (it.display_name || '').toLowerCase().indexOf(ql) >= 0;
+      const dn = (it.display_name || '').toLowerCase();
+      return qls.some(function(s) { return dn.indexOf(s) >= 0; });
     });
-  }).catch(function() { return photonSearch(q, ql); });
+  });
 }
 function photonSearch(q, ql) {
+  const vqs = nameVariants(q);
+  const qls = vqs.map(function(s) { return s.toLowerCase(); });
+  return Promise.all(vqs.map(function(qv) {
+    return photonOne(qv, qls).catch(function() { return []; });
+  })).then(function(res) {
+    let all = [];
+    res.forEach(function(a) { all = all.concat(a); });
+    return dedupeRows(all);
+  });
+}
+function photonOne(q, qls) {
   let url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=8&lang=ru';
   try { if (map && map.getCenter) { const c = map.getCenter(); url += '&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4); } } catch(e) {}
   return fetch(url).then(function(r) { return r.json(); }).then(function(d) {
@@ -1747,9 +1820,10 @@ function photonSearch(q, ql) {
         _photon: true
       };
     }).filter(function(it) {
-      return (it.display_name || '').toLowerCase().indexOf(ql) >= 0;
+      const dn = (it.display_name || '').toLowerCase();
+      return qls.some(function(s) { return dn.indexOf(s) >= 0; });
     });
-  }).catch(function() { return []; });
+  });
 }
 /* Телефон и часы работы с карты: Overpass (OpenStreetMap) */
 function fmtOH(oh) {
@@ -4099,7 +4173,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v72");</script>
+<script>console.log("Свободная рампа — версия v77");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
