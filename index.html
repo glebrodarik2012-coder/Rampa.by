@@ -1,4 +1,4 @@
-<!-- rebuild v77: поиск снова мгновенный и точный — регистр кириллицы учитывается (Overpass игнорирует флаг «без учёта регистра» для кириллицы), три источника отвечают параллельно и показываются по мере прихода, «и»/«і» равнозначны везде -->
+<!-- rebuild v78: поиск снова мгновенный и точный — регистр кириллицы учитывается (Overpass игнорирует флаг «без учёта регистра» для кириллицы), три источника отвечают параллельно и показываются по мере прихода, «и»/«і» равнозначны везде -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -396,7 +396,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v77</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v78</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1558,6 +1558,20 @@ function renderNameSug() {
         'На карте пока не нашлось — попробуйте «Указать на карте» или уточните название</div>';
       sug.style.display = 'block';
     }
+    function showNetErr() {
+      if (myId !== NAME_SUG_SEQ) return;
+      sug.innerHTML = baseHtml +
+        '<div class="sugitem" style="cursor:default;background:#fdeaea;color:#a94442;font-size:12px;">' +
+        'Сервисы карты сейчас не отвечают — попробуйте через минуту</div>';
+      sug.style.display = 'block';
+    }
+    function showSlowMsg() {
+      if (myId !== NAME_SUG_SEQ) return;
+      sug.innerHTML = baseHtml +
+        '<div class="sugitem" style="cursor:default;background:#fff7e6;color:#8a6d3b;font-size:12px;">' +
+        'Сервисы карты отвечают медленно — подсказки появятся, как только ответят</div>';
+      sug.style.display = 'block';
+    }
     function renderExt(merged) {
       if (myId !== NAME_SUG_SEQ) return;
       NAME_SUG_EXT = merged;
@@ -1582,21 +1596,28 @@ function renderNameSug() {
       sug.style.display = 'block';
       let done = false;
       const t = setTimeout(function() {
-        if (!done && !shown && myId === NAME_SUG_SEQ) { done = true; showNone(); }
+        if (!done && !shown && myId === NAME_SUG_SEQ) {
+          done = true;
+          /* часть источников ещё молчит — говорим об этом честно,
+             поздние ответы всё равно дорисуются (v78) */
+          if (pending > 0) showSlowMsg(); else showNone();
+        }
       }, 8000);
       /* три источника работают параллельно, показываем то, что пришло,
          не дожидаясь остальных: Photon и Nominatim отвечают за секунду,
          Overpass может думать до 25 секунд (v77) */
       let pending = 3, shown = false;
       const parts = { ov: null, nom: null, ph: null };
+      const failed = { ov: false, nom: false, ph: false };
       function mergedAll() {
         return dedupeRows((parts.ov || []).concat(parts.nom || [], parts.ph || []).map(function(it) {
           if (it.lng === undefined && it.lon !== undefined) it.lng = it.lon;
           return it;
         }).filter(isPoiSug));
       }
-      function arrived(part, arr) {
+      function arrived(part, arr, isFail) {
         parts[part] = arr || [];
+        if (isFail) failed[part] = true;
         pending -= 1;
         if (myId !== NAME_SUG_SEQ) { done = true; clearTimeout(t); return; }
         const m = mergedAll();
@@ -1606,15 +1627,17 @@ function renderNameSug() {
           renderExt(m);
         } else if (pending === 0) {
           done = true; clearTimeout(t);
-          showNone();
+          /* все три источника ошиблись — это не «не нашлось», а недоступность карт (v78) */
+          if (failed.ov && failed.nom && failed.ph) showNetErr();
+          else showNone();
         }
       }
       Promise.resolve().then(function() { return overpassName(q); })
-        .then(function(r) { arrived('ov', r); }).catch(function() { arrived('ov', []); });
+        .then(function(r) { arrived('ov', r); }).catch(function() { arrived('ov', [], true); });
       Promise.resolve().then(function() { return nominatimSearch(q, cc, ql); })
-        .then(function(r) { arrived('nom', r); }).catch(function() { arrived('nom', []); });
+        .then(function(r) { arrived('nom', r); }).catch(function() { arrived('nom', [], true); });
       Promise.resolve().then(function() { return photonSearch(q, ql); })
-        .then(function(r) { arrived('ph', r); }).catch(function() { arrived('ph', []); });
+        .then(function(r) { arrived('ph', r); }).catch(function() { arrived('ph', [], true); });
     } catch (e) { showNone(); }
   }, 120);
 }
@@ -1717,6 +1740,19 @@ function dedupeRows(arr) {
   });
   return out;
 }
+/* кириллица -> латиница для поиска брендов, записанных латиницей:
+   «грин» -> «green», «белмаркет» -> «belmarket» (v78) */
+var LAT_MAP = { '\u0430':'a','\u0431':'b','\u0432':'v','\u0433':'g','\u0434':'d','\u0435':'e','\u0451':'e','\u0436':'zh','\u0437':'z','\u0438':'i','\u0439':'i','\u043a':'k','\u043b':'l','\u043c':'m','\u043d':'n','\u043e':'o','\u043f':'p','\u0440':'r','\u0441':'s','\u0442':'t','\u0443':'u','\u0444':'f','\u0445':'h','\u0446':'c','\u0447':'ch','\u0448':'sh','\u0449':'shch','\u044b':'y','\u044d':'e','\u044e':'yu','\u044f':'ya','\u0456':'i','\u0457':'yi','\u045e':'u' };
+function latify(q) {
+  const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let out = '';
+  for (let k = 0; k < esc.length; k++) {
+    const ch = esc[k];
+    if (ch === '\u044a' || ch === '\u044c') continue;
+    out += (LAT_MAP[ch] !== undefined) ? LAT_MAP[ch] : ch;
+  }
+  return out;
+}
 function overpassName(q) {
   let c = { lat: 53.7, lng: 27.95 };
   try { if (map && map.getCenter) { const cc = map.getCenter(); c.lat = cc.lat; c.lng = cc.lng; } } catch(e) {}
@@ -1730,11 +1766,20 @@ function overpassName(q) {
     const lo = ch.toLowerCase(), up = ch.toUpperCase();
     return lo === up ? ch : '[' + lo + up + ']';
   });
+  /* латинский дубль запроса: бренды вроде «GREEN» записаны на карте
+     латиницей, и «грин» кириллицей их не находил никак (v78):
+     «грин» -> «green», «белмаркет» -> «belmarket» */
+  const rxLat = latify(q);
+  const fullRx = (rxLat && rxLat !== q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) ? rx + '|' + rxLat : rx;
   /* ищем по всем вариантам имени: русскому, белорусскому и основному */
   const query = '[out:json][timeout:25];(nwr(around:50000,' + c.lat.toFixed(5) + ',' + c.lng.toFixed(5) +
-    ')[~"^name$|^name:ru$|^name:be$"~"' + rx + '",i];);out tags center 25;';
-  const urls = ['https://overpass-api.de/api/interpreter?data=',
-                'https://overpass.kumi.systems/api/interpreter?data='];
+    ')[~"^name$|^name:ru$|^name:be$"~"' + fullRx + '",i];);out tags center 25;';
+  /* зеркала Overpass: первым — mail.ru (быстрый и стабильный из Беларуси),
+     затем kumi, затем основной сервер — раньше список начинался именно
+     с него, а он чаще всего молчит (v78) */
+  const urls = ['https://maps.mail.ru/osm/tools/overpass/api/interpreter?data=',
+                'https://overpass.kumi.systems/api/interpreter?data=',
+                'https://overpass-api.de/api/interpreter?data='];
   return tryOverpass(0);
   function tryOverpass(i) {
     if (i >= urls.length) return Promise.resolve([]);
