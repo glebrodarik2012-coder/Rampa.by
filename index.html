@@ -1,4 +1,4 @@
-<!-- rebuild v79: поиск по названию ускорен в разы — запрос Overpass ищет по явным ключам («name», «name:ru», «name:be») вместо regex по всем ключам сразу, а область поиска — видимая часть карты плюс запас, зажатая до ~20 км, вместо прежнего радиуса 50 км -->
+<!-- rebuild v80: поиск по названию ускорен в разы — запрос Overpass ищет по явным ключам («name», «name:ru», «name:be») вместо regex по всем ключам сразу, а область поиска — видимая часть карты плюс запас, зажатая до ~20 км, вместо прежнего радиуса 50 км -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -396,7 +396,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v79</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v80</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1492,9 +1492,9 @@ function sugAddrParts(it) {
 }
 
 /* ---------- Только заведения в подсказках ----------
-   Магазины, ТЦ, кафе, рестораны, заправки, автосервисы, аптеки, банки,
+   Магазины, ТЦ, кафе, рестораны, заправки, автосервисы, аптеки,
    почта, пункты выдачи, гостиницы, склады. Деревни, улицы, районы,
-   города, реки, мемориалы и прочая природа в подсказки не попадают. */
+   города, реки, мемориалы, банки и банкоматы в подсказки не попадают. */
 function isPoiSug(it) {
   const cls = (it.class || it.category || '').toLowerCase();
   const t = (it.type || '').toLowerCase();
@@ -1513,13 +1513,51 @@ function isPoiSug(it) {
   if (cls === 'amenity') {
     const banAmenity = ['parking','bench','shelter','waste_basket','toilets','drinking_water',
                         'bicycle_parking','motorcycle_parking','fountain','waste_disposal',
-                        'recycling','hunting_stand'];
+                        'recycling','hunting_stand','bank','atm','bureau_de_change'];
     return banAmenity.indexOf(t) < 0;
   }
+  if (cls === 'office' && (t === 'bank' || t === 'financial')) return false;
+  if (cls === 'finance') return false;
   /* shop, office, tourism, craft и прочие полезные типы — пропускаем.
      place (деревни, города), highway (улицы), historic (мемориалы,
      памятники, монументы, могилы, руины), природа — всё мимо */
   return true;
+}
+/* ---------- Город из формы ограничивает поиск (v80) ---------- */
+var CITY_GEO = null, CITY_GEO_KEY = '';
+   Если в поле «Город» что-то написано, подсказки показываются только
+   в этом городе: Overpass ищет по границам города, Nominatim и Photon —
+   в его прямоугольнике, а результаты без координат внутри фильтруются.
+   Границы города геокодируются один раз и кэшируются. */
+function curCityName() {
+  try { return ($('pCity').value || '').trim(); } catch(e) { return ''; }
+}
+function cityBbox(cc) {
+  const city = curCityName();
+  if (!city) return Promise.resolve(null);
+  const key = (cc || '') + '|' + city.toLowerCase();
+  if (CITY_GEO_KEY === key) return Promise.resolve(CITY_GEO);
+  let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(city);
+  if (cc) url += '&countrycodes=' + cc;
+  return fetch(url).then(function(r) { return r.ok ? r.json() : []; }).then(function(arr) {
+    let bb = null;
+    if (Array.isArray(arr) && arr.length && arr[0].boundingbox) {
+      const b = arr[0].boundingbox.map(parseFloat);
+      if (b.length === 4 && b.every(isFinite)) {
+        const padLat = Math.max(0.004, (b[1] - b[0]) * 0.05);
+        const padLng = Math.max(0.008, (b[3] - b[2]) * 0.05);
+        bb = { s: b[0] - padLat, n: b[1] + padLat, w: b[2] - padLng, e: b[3] + padLng };
+      }
+    }
+    CITY_GEO_KEY = key; CITY_GEO = bb;
+    return bb;
+  }).catch(function() { CITY_GEO_KEY = key; CITY_GEO = null; return null; });
+}
+function inCityBbox(it, bb) {
+  if (!bb) return true;
+  const la = Number(it.lat), ln = Number(it.lng !== undefined ? it.lng : it.lon);
+  if (!isFinite(la) || !isFinite(ln)) return true; /* без координат не отсеиваем */
+  return la >= bb.s && la <= bb.n && ln >= bb.w && ln <= bb.e;
 }
 function renderNameSug() {
   const box = $('pName'), sug = $('pNameSug');
@@ -1529,9 +1567,14 @@ function renderNameSug() {
   $('geoHint').textContent = '';
   if (q.length < 1) { sug.style.display = 'none'; return; }
   const ql = q.toLowerCase();
-  /* свои точки — вылезают с первой буквы, без Enter */
+  const city = curCityName();
+  /* свои точки — вылезают с первой буквы, без Enter;
+     город в форме фильтрует и их (v80) */
+  const cityN = city.toLowerCase().replace(/і/g, 'и');
   const own = DATA.filter(function(p) {
-    return (p.name || '').toLowerCase().indexOf(ql) >= 0;
+    if ((p.name || '').toLowerCase().indexOf(ql) < 0) return false;
+    if (city && p.city) return p.city.toLowerCase().replace(/і/g, 'и').indexOf(cityN) >= 0;
+    return true;
   }).slice(0, 5);
   NAME_SUG_OWN = own;
   let html = '';
@@ -1550,12 +1593,14 @@ function renderNameSug() {
   setTimeout(function() {
     if (myId !== NAME_SUG_SEQ) return;
     const baseHtml = html;
-    const ck = cc + '|' + ql;
+    const ck = cc + '|' + curCityName().toLowerCase() + '|' + ql;
     function showNone() {
       if (myId !== NAME_SUG_SEQ) return;
       sug.innerHTML = baseHtml +
         '<div class="sugitem" style="cursor:default;background:#fff7e6;color:#8a6d3b;font-size:12px;">' +
-        'На карте пока не нашлось — попробуйте «Указать на карте» или уточните название</div>';
+        (curCityName()
+          ? 'В городе «' + esc(curCityName()) + '» пока не нашлось — проверьте название города или снимите его'
+          : 'На карте пока не нашлось — попробуйте «Указать на карте» или уточните название') + '</div>';
       sug.style.display = 'block';
     }
     function showNetErr() {
@@ -1606,14 +1651,14 @@ function renderNameSug() {
       /* три источника работают параллельно, показываем то, что пришло,
          не дожидаясь остальных: Photon и Nominatim отвечают за секунду,
          Overpass может думать до 25 секунд (v77) */
-      let pending = 3, shown = false;
+      let pending = 3, shown = false, cityBB = null;
       const parts = { ov: null, nom: null, ph: null };
       const failed = { ov: false, nom: false, ph: false };
       function mergedAll() {
         return dedupeRows((parts.ov || []).concat(parts.nom || [], parts.ph || []).map(function(it) {
           if (it.lng === undefined && it.lon !== undefined) it.lng = it.lon;
           return it;
-        }).filter(isPoiSug));
+        }).filter(isPoiSug).filter(function(it) { return inCityBbox(it, cityBB); }));
       }
       function arrived(part, arr, isFail) {
         parts[part] = arr || [];
@@ -1632,12 +1677,18 @@ function renderNameSug() {
           else showNone();
         }
       }
-      Promise.resolve().then(function() { return overpassName(q); })
-        .then(function(r) { arrived('ov', r); }).catch(function() { arrived('ov', [], true); });
-      Promise.resolve().then(function() { return nominatimSearch(q, cc, ql); })
-        .then(function(r) { arrived('nom', r); }).catch(function() { arrived('nom', [], true); });
-      Promise.resolve().then(function() { return photonSearch(q, ql); })
-        .then(function(r) { arrived('ph', r); }).catch(function() { arrived('ph', [], true); });
+      /* сначала узнаём границы города из формы (кэшируется), потом гоним
+         все три источника внутри них; город не указан — ищем как раньше (v80) */
+      Promise.resolve().then(function() { return cityBbox(cc); }).then(function(bb) {
+        cityBB = bb;
+        if (myId !== NAME_SUG_SEQ) { done = true; clearTimeout(t); return; }
+        Promise.resolve().then(function() { return overpassName(q, bb); })
+          .then(function(r) { arrived('ov', r); }).catch(function() { arrived('ov', [], true); });
+        Promise.resolve().then(function() { return nominatimSearch(q, cc, ql, bb); })
+          .then(function(r) { arrived('nom', r); }).catch(function() { arrived('nom', [], true); });
+        Promise.resolve().then(function() { return photonSearch(q, ql, bb); })
+          .then(function(r) { arrived('ph', r); }).catch(function() { arrived('ph', [], true); });
+      });
     } catch (e) { showNone(); }
   }, 120);
 }
@@ -1753,7 +1804,7 @@ function latify(q) {
   }
   return out;
 }
-function overpassName(q) {
+function overpassName(q, bb) {
   let c = { lat: 53.7, lng: 27.95 };
   try { if (map && map.getCenter) { const cc = map.getCenter(); c.lat = cc.lat; c.lng = cc.lng; } } catch(e) {}
   let rx = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1792,7 +1843,10 @@ function overpassName(q) {
   } catch(e) {}
   hdLat = Math.min(0.18, Math.max(0.03, hdLat));
   hdLng = Math.min(0.30, Math.max(0.05, hdLng));
-  const area = '(' + (c.lat - hdLat).toFixed(5) + ',' + (c.lng - hdLng).toFixed(5) + ',' +
+  /* город из формы — границам города; иначе — видимая часть карты (v80) */
+  const area = bb
+    ? '(' + bb.s.toFixed(5) + ',' + bb.w.toFixed(5) + ',' + bb.n.toFixed(5) + ',' + bb.e.toFixed(5) + ')'
+    : '(' + (c.lat - hdLat).toFixed(5) + ',' + (c.lng - hdLng).toFixed(5) + ',' +
                (c.lat + hdLat).toFixed(5) + ',' + (c.lng + hdLng).toFixed(5) + ')';
   const query = '[out:json][timeout:15];(' +
     'nwr' + area + '["name"~"' + fullRx + '",i];' +
@@ -1833,22 +1887,23 @@ function overpassName(q) {
     return r;
   }
 }
-function nominatimSearch(q, cc, ql) {
+function nominatimSearch(q, cc, ql, bb) {
   const vqs = nameVariants(q);
   const qls = vqs.map(function(s) { return s.toLowerCase(); });
   return Promise.all(vqs.map(function(qv) {
-    return nominatimOne(qv, cc, qls).catch(function() { return null; });
+    return nominatimOne(qv, cc, qls, bb).catch(function() { return null; });
   })).then(function(res) {
     const ok = res.filter(Array.isArray);
     if (!ok.length) throw new Error('nominatim failed');
     let all = [];
     ok.forEach(function(a) { all = all.concat(a); });
     return dedupeRows(all);
-  }).catch(function() { return photonSearch(q, ql); });
+  }).catch(function() { return photonSearch(q, ql, bb); });
 }
-function nominatimOne(q, cc, qls) {
+function nominatimOne(q, cc, qls, bb) {
   let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=ru&limit=8&q=' + encodeURIComponent(q);
   if (cc) url += '&countrycodes=' + cc;
+  if (bb) url += '&viewbox=' + bb.w.toFixed(5) + ',' + bb.n.toFixed(5) + ',' + bb.e.toFixed(5) + ',' + bb.s.toFixed(5) + '&bounded=1';
   return fetch(url).then(function(r) {
     if (!r.ok) throw new Error('nominatim ' + r.status);
     return r.json();
@@ -1860,20 +1915,21 @@ function nominatimOne(q, cc, qls) {
     });
   });
 }
-function photonSearch(q, ql) {
+function photonSearch(q, ql, bb) {
   const vqs = nameVariants(q);
   const qls = vqs.map(function(s) { return s.toLowerCase(); });
   return Promise.all(vqs.map(function(qv) {
-    return photonOne(qv, qls).catch(function() { return []; });
+    return photonOne(qv, qls, bb).catch(function() { return []; });
   })).then(function(res) {
     let all = [];
     res.forEach(function(a) { all = all.concat(a); });
     return dedupeRows(all);
   });
 }
-function photonOne(q, qls) {
+function photonOne(q, qls, bb) {
   let url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=8&lang=ru';
-  try { if (map && map.getCenter) { const c = map.getCenter(); url += '&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4); } } catch(e) {}
+  if (bb) url += '&bbox=' + bb.w.toFixed(5) + ',' + bb.s.toFixed(5) + ',' + bb.e.toFixed(5) + ',' + bb.n.toFixed(5);
+  else try { if (map && map.getCenter) { const c = map.getCenter(); url += '&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4); } } catch(e) {}
   return fetch(url).then(function(r) { return r.json(); }).then(function(d) {
     const fs = (d && d.features) || [];
     return fs.map(function(f) {
@@ -4243,7 +4299,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v77");</script>
+<script>console.log("Свободная рампа — версия v80");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
