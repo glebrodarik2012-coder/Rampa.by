@@ -392,7 +392,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v71</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v72</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -501,23 +501,9 @@ window.addEventListener('popstate', function() {
       🔇 Вам запрещено писать в чаты — мут от администратора
     </div>
     <div id="schemePane" style="display:none;">
-      <div class="schemebar">
-        <button type="button" id="scPen" class="on" onclick="schemeTool('pen')">✏️ Перо</button>
-        <button type="button" id="scArrow" onclick="schemeTool('arrow')">➜ Заезд (стрелка)</button>
-        <button type="button" id="scDot" onclick="schemeTool('dot')">● Точка</button>
-        <span class="schemesep"></span>
-        <button type="button" onclick="schemeZoom(1)" title="Крупнее">🔍➕ Крупнее</button>
-        <button type="button" onclick="schemeZoom(-1)" title="Дальше">🔍➖ Дальше</button>
-        <span class="schemesep"></span>
-        <span class="schemecolor on" style="background:#2c3e50" onclick="schemeColor(this,'#2c3e50')" title="Чёрный"></span>
-        <span class="schemecolor" style="background:#e74c3c" onclick="schemeColor(this,'#e74c3c')" title="Красный"></span>
-        <span class="schemecolor" style="background:#27ae60" onclick="schemeColor(this,'#27ae60')" title="Зелёный"></span>
-        <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
-      </div>
-      <canvas id="schemeCanvas" width="960" height="600"></canvas>
-      <div id="schemeTabView" style="display:none;margin-top:10px;border:1px solid #e3e8ee;border-radius:10px;padding:10px;background:#f8fafc;">
+<div id="schemeTabView" style="display:none;margin-top:10px;border:1px solid #e3e8ee;border-radius:10px;padding:10px;background:#f8fafc;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-          <b style="font-size:13px;color:#1e8449;" id="stvTitle">💾 Схемы точки</b>
+          <b style="font-size:13px;color:#1e8449;" id="stvTitle">🗺 Схема заезда</b>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-in" id="stvLikeBtn" style="padding:6px 14px;margin:0;font-size:14px;" onclick="schemeTabLike()">👍 0</button>
             <button class="btn btn-out" id="stvDislikeBtn" style="padding:6px 14px;margin:0;font-size:14px;" onclick="schemeTabDislike()">👎 0</button>
@@ -534,16 +520,33 @@ window.addEventListener('popstate', function() {
         </div>
       </div>
       
+      <div id="schemeDrawWrap" style="display:none;">
+      <div class="schemebar">
+        <button type="button" id="scPen" class="on" onclick="schemeTool('pen')">✏️ Перо</button>
+        <button type="button" id="scArrow" onclick="schemeTool('arrow')">➜ Заезд (стрелка)</button>
+        <button type="button" id="scDot" onclick="schemeTool('dot')">● Точка</button>
+        <span class="schemesep"></span>
+        <button type="button" onclick="schemeZoom(1)" title="Крупнее">🔍➕ Крупнее</button>
+        <button type="button" onclick="schemeZoom(-1)" title="Дальше">🔍➖ Дальше</button>
+        <span class="schemesep"></span>
+        <span class="schemecolor on" style="background:#2c3e50" onclick="schemeColor(this,'#2c3e50')" title="Чёрный"></span>
+        <span class="schemecolor" style="background:#e74c3c" onclick="schemeColor(this,'#e74c3c')" title="Красный"></span>
+        <span class="schemecolor" style="background:#27ae60" onclick="schemeColor(this,'#27ae60')" title="Зелёный"></span>
+        <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
+      </div>
+      <canvas id="schemeCanvas" width="960" height="600"></canvas>
       <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут»), пером — свои пометки. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
         <button class="btn btn-in" id="schemeSaveBtn" onclick="saveScheme()">💾 Сохранить схему</button>
         <button class="btn btn-chat" id="schemeSendBtn" onclick="sendScheme()">📤 Отправить в чат</button>
+        <button class="btn" onclick="switchChatTab('msgs')"<button class="btn" id="schemeBackBtn" style="display:none;" onclick="backToSchemes()">🗺 К схемам</button>
         <button class="btn" onclick="switchChatTab('msgs')">💬 К сообщениям</button>
       </div>
       
     </div>
+</div>
     <div id="attachName"></div>
     <div id="chatRow">
       <input id="chatText" placeholder="Сообщение...">
@@ -4023,7 +4026,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v71");</script>
+<script>console.log("Свободная рампа — версия v72");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
@@ -4263,7 +4266,7 @@ function saveScheme() {
         if (p) p.schemes = list;
         var sorted = schemeSortedList(p), ni = 0;
         for (var ii = 0; ii < sorted.length; ii++) if (sorted[ii].url === res.url) { ni = ii; break; }
-        SCH_TAB.id = activePoint; SCH_TAB.idx = ni;
+        SCH_TAB.id = activePoint; SCH_TAB.idx = ni; SCH_MODE = 'view';
         updateSchemeSavedBox();
         openSchemeView(activePoint, ni);
         pushSchemesSheet();
@@ -4353,23 +4356,44 @@ function drawOwnScheme(from) {
   var pid = (from === 'tab') ? (SCH_TAB.id || activePoint) : (SCHV.id || activePoint);
   closeSchemeView();
   if (pid && activePoint !== pid) { try { openChatById(pid); } catch(e) {} }
+  SCH_MODE = 'draw';
   switchChatTab('scheme');
+  var dw = document.getElementById('schemeDrawWrap');
+  if (dw) dw.style.display = 'block';
+  var box = document.getElementById('schemeTabView');
+  if (box) box.style.display = 'none';
   try { schemeClear(); } catch(e) {}
+  try { schemeLoadBg(); schemeRedraw(); } catch(e) {}
+}
+function backToSchemes() {
+  SCH_MODE = 'view';
+  var dw = document.getElementById('schemeDrawWrap');
+  if (dw) dw.style.display = 'none';
+  updateSchemeSavedBox();
 }
 /* ---------- Список схем точки прямо во вкладке: стрелки и лайки ---------- */
 var SCH_TAB = { id: null, idx: 0 };
+var SCH_MODE = 'view';
 function updateSchemeSavedBox() {
   var p = null;
   try { p = DATA.find(function(x){ return x.id === activePoint; }); } catch(e) {}
   var box = document.getElementById('schemeTabView');
   if (!box) return;
   var list = schemeSortedList(p);
-  if (!list.length) { box.style.display = 'none'; return; }
-  if (SCH_TAB.id !== activePoint) { SCH_TAB.id = activePoint; SCH_TAB.idx = 0; }
+  var dw = document.getElementById('schemeDrawWrap');
+  if (!list.length) {
+    box.style.display = 'none';
+    if (dw) dw.style.display = 'block';
+    SCH_MODE = 'draw';
+    var bb = document.getElementById('schemeBackBtn'); if (bb) bb.style.display = 'none';
+    return;
+  }
+  var bb2 = document.getElementById('schemeBackBtn'); if (bb2) bb2.style.display = 'inline-block';
+  if (SCH_TAB.id !== activePoint) { SCH_TAB.id = activePoint; SCH_TAB.idx = 0; SCH_MODE = 'view'; }
   if (SCH_TAB.idx >= list.length) SCH_TAB.idx = 0;
   if (SCH_TAB.idx < 0) SCH_TAB.idx = list.length - 1;
   var s = list[SCH_TAB.idx], many = list.length > 1;
-  document.getElementById('stvTitle').textContent = '💾 Схемы точки: ' + list.length;
+  document.getElementById('stvTitle').textContent = '🗺 Схема заезда: ' + list.length;
   var img = document.getElementById('stvImg');
   if (img.getAttribute('data-src') !== s.url) { img.setAttribute('data-src', s.url); loadSchemeImage(img, s.url); }
   document.getElementById('stvCap').textContent = (SCH_TAB.idx === 0 && many ? '⭐ Основная — ' : '') +
@@ -4383,7 +4407,8 @@ function updateSchemeSavedBox() {
   if (dbtn) dbtn.textContent = (me && s.dislikes[me] ? '💔 ' : '👎 ') + schemeDislikeCount(s);
   var delBtn = document.getElementById('stvDelBtn');
   if (delBtn) delBtn.style.display = (isAdmin() || (me && s.by === me)) ? 'inline-block' : 'none';
-  box.style.display = 'block';
+  if (SCH_MODE === 'draw' && dw) { dw.style.display = 'block'; box.style.display = 'none'; }
+  else { if (dw) dw.style.display = 'none'; box.style.display = 'block'; }
 }
 /* ---------- Схемы заезда → вкладка «Схемы» в Google Таблице ---------- */
 function schemeDriveLink(url) {
