@@ -1,4 +1,4 @@
-<!-- rebuild v70: дизлайки 👎 + удаление схем админами/авторами + колонка «Дизлайки» в таблице -->
+<!-- rebuild v71: дизлайки 👎 + удаление схем админами/авторами + колонка «Дизлайки» в таблице -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -392,7 +392,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v70</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v71</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -427,6 +427,7 @@ window.addEventListener('popstate', function() {
       <button class="btn btn-out" id="schemeDislikeBtn" style="margin:0;padding:6px 12px;" onclick="schemeDislike()">👎 0</button>
       <button class="btn" id="schemeDelBtn" style="margin:0;padding:6px 10px;background:#c0392b;color:#fff;display:none;" onclick="schemeDel()" title="Удалить схему (админ или автор)">🗑</button>
     </div>
+    <button class="btn btn-chat" style="margin:4px 0 0;padding:8px 12px;" onclick="drawOwnScheme()">✏️ Нарисовать свою схему</button>
     <div id="schemeViewMain" style="font-size:12px;color:#1e8449;min-height:14px;"></div>
     <div id="schemeViewCap" style="font-size:12px;color:#777;margin:4px 0;"></div>
     <img id="schemeViewImg" class="schemeViewImg" alt="Схема заезда">
@@ -525,6 +526,7 @@ window.addEventListener('popstate', function() {
         </div>
         <div id="stvCap" style="font-size:12px;color:#777;margin:4px 0 2px;"></div>
         <img id="stvImg" class="schTabImg" alt="Схема заезда">
+        <button class="btn btn-chat" style="margin:6px auto 0;display:block;padding:8px 12px;" onclick="drawOwnScheme('tab')">✏️ Нарисовать свою схему</button>
         <div id="stvNav" style="display:none;align-items:center;justify-content:center;gap:10px;margin-top:8px;">
           <button class="btn" onclick="schemeTabNav(-1)">‹ Пред.</button>
           <span id="stvPos" style="font-size:13px;color:#555;"></span>
@@ -532,7 +534,7 @@ window.addEventListener('popstate', function() {
         </div>
       </div>
       
-      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут»), пером — свои пометки. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «Отправить в чат» — показать рисунок в переписке.</div>
+      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут»), пером — свои пометки. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
@@ -926,6 +928,35 @@ function driveId(url) {
 function driveThumb(url) {
   const id = driveId(url);
   return id ? SERVE_URL + '?id=' + id : url;
+}
+/* картинка схемы: сначала через приёмник (как аудио), при сбое — lh3-превью,
+   по клику открывается исходник на Диске */
+function loadSchemeImage(img, url) {
+  var id = driveId(url);
+  img.removeAttribute('src');
+  if (!id) { img.src = String(url || ''); return; }
+  img.onerror = function() {
+    img.onerror = null;
+    img.src = 'https://lh3.googleusercontent.com/d/' + id + '=w1600';
+    img.style.cursor = 'pointer';
+    img.onclick = function(){ window.open('https://drive.google.com/file/d/' + id + '/view', '_blank'); };
+  };
+  fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs())
+    .then(function(r){ return r.json(); })
+    .then(function(res) {
+      if (!res.ok || !res.data) throw new Error(res.error || 'нет данных');
+      var bin = atob(res.data);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      img.onerror = function() {
+        img.onerror = null;
+        img.src = 'https://lh3.googleusercontent.com/d/' + id + '=w1600';
+        img.style.cursor = 'pointer';
+        img.onclick = function(){ window.open('https://drive.google.com/file/d/' + id + '/view', '_blank'); };
+      };
+      img.src = URL.createObjectURL(new Blob([bytes], { type: res.mime || 'image/jpeg' }));
+    })
+    .catch(function() { try { img.onerror(); } catch(e) {} });
 }
 function driveAudio(url) {
   const id = driveId(url);
@@ -3992,7 +4023,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v70");</script>
+<script>console.log("Свободная рампа — версия v71");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
@@ -4265,7 +4296,7 @@ function renderSchemeView() {
   if (SCHV.idx >= list.length) SCHV.idx = 0;
   if (SCHV.idx < 0) SCHV.idx = list.length - 1;
   var s = list[SCHV.idx], many = list.length > 1;
-  $('schemeViewImg').src = driveThumb(s.url);
+  loadSchemeImage($('schemeViewImg'), s.url);
   $('schemeViewCap').textContent = (p && p.name ? p.name + ' — ' : '') + 'рисовал: ' + s.by +
     (s.at ? ', ' + new Date(s.at).toLocaleString() : '');
   $('schemeViewPos').textContent = (SCHV.idx + 1) + ' из ' + list.length;
@@ -4317,6 +4348,14 @@ function schemeVoteApply(dir) {
 function schemeLike() { schemeVoteApply('like'); }
 function schemeDislike() { schemeVoteApply('dislike'); }
 function closeSchemeView(){ srHide('schemeViewModal'); }
+/* «Нарисовать свою схему»: закрыть просмотр, открыть чат точки и вкладку рисования с чистым холстом */
+function drawOwnScheme(from) {
+  var pid = (from === 'tab') ? (SCH_TAB.id || activePoint) : (SCHV.id || activePoint);
+  closeSchemeView();
+  if (pid && activePoint !== pid) { try { openChatById(pid); } catch(e) {} }
+  switchChatTab('scheme');
+  try { schemeClear(); } catch(e) {}
+}
 /* ---------- Список схем точки прямо во вкладке: стрелки и лайки ---------- */
 var SCH_TAB = { id: null, idx: 0 };
 function updateSchemeSavedBox() {
@@ -4332,7 +4371,7 @@ function updateSchemeSavedBox() {
   var s = list[SCH_TAB.idx], many = list.length > 1;
   document.getElementById('stvTitle').textContent = '💾 Схемы точки: ' + list.length;
   var img = document.getElementById('stvImg');
-  if (img.getAttribute('data-src') !== s.url) { img.src = driveThumb(s.url); img.setAttribute('data-src', s.url); }
+  if (img.getAttribute('data-src') !== s.url) { img.setAttribute('data-src', s.url); loadSchemeImage(img, s.url); }
   document.getElementById('stvCap').textContent = (SCH_TAB.idx === 0 && many ? '⭐ Основная — ' : '') +
     'рисовал: ' + s.by + (s.at ? ', ' + new Date(s.at).toLocaleString() : '');
   document.getElementById('stvNav').style.display = many ? 'flex' : 'none';
