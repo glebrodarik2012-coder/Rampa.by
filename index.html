@@ -1,3 +1,4 @@
+<!-- rebuild v89: метки привязаны к карте — едут вместе с ней и остаются там, где нарисованы; красная точка приёмки тоже закреплена за местом -->
 <!-- rebuild v88: рисунок закреплён намертво; двигается и приближается только карта; подсказка при перетаскивании -->
 <!-- rebuild v86: кнопка «Рука» убрана — повторное нажатие на активный инструмент снимает его и включает перетаскивание схемы; -->
 <!-- rebuild v85: схему в рисовалке можно двигать — «Рука», перетаскивание двумя пальцами, пробел или правая кнопка мыши; исправлено стирание рисунка при смене масштаба -->
@@ -400,7 +401,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v88</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v89</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -546,7 +547,7 @@ window.addEventListener('popstate', function() {
         <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
       </div>
       <canvas id="schemeCanvas" width="960" height="600"></canvas>
-      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут») выбранным цветом, пером — свои пометки; «Линия» — зажмите и ведите: за рукой тянется ровная линия, отпустили — готово; «Полоса» — так же ведётся рукой широкой полупрозрачной лентой; «Запрет» — ставит знак «Въезд запрещён» одним касанием. Нажали на инструмент ещё раз — он выключился, и схема двигается как обычная карта: тяните пальцем или мышью в любую сторону, щипок и колёсико приближают. Схему можно приближать щипком двумя пальцами или колёсиком мыши — и в рисовалке, и в готовых схемах. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
+      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут») выбранным цветом, пером — свои пометки; «Линия» — зажмите и ведите: за рукой тянется ровная линия, отпустили — готово; «Полоса» — так же ведётся рукой широкой полупрозрачной лентой; «Запрет» — ставит знак «Въезд запрещён» одним касанием. Нажали на инструмент ещё раз — он выключился, и схема двигается как обычная карта: тяните пальцем или мышью в любую сторону, щипок и колёсико приближают — рисунок едет вместе с картой и остаётся на своих местах. Схему можно приближать щипком двумя пальцами или колёсиком мыши — и в рисовалке, и в готовых схемах. «Крупнее/Дальше» меняют масштаб карты вместе с рисунком. Красный кружок — сама точка приёмки: он закреплён за своим местом. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
@@ -4306,7 +4307,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v88: рисунок закреплён, двигается только карта");</script>
+<script>console.log("Свободная рампа — версия v89: рисунок едет вместе с картой, метки остаются на местах");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
@@ -4331,12 +4332,38 @@ function switchChatTab(tab) {
 /* ---------- Рисовалка схемы ---------- */
 var SCHEME = { tool:'pen', color:'#2c3e50' };
 /* Подложка: кусок карты OpenStreetMap вокруг точки — рисуем поверх карты */
-var SCHEME_BG = { id: null, z: 17, ready: false, img: null, loading: false, lat: null, lng: null, dirty: false, zooming: false, ox: 0, oy: 0, seq: 0, need: false, spaceDown: false };
+var SCHEME_BG = { id: null, z: 17, ready: false, img: null, loading: false, lat: null, lng: null, imgLat: null, imgLng: null, dirty: false, zooming: false, seq: 0, need: false, spaceDown: false };
+/* геопривязка: штрихи хранятся в координатах карты и едут вместе с ней */
+function schSX() { var c = schemeCanvasEl(); return c ? c.width / 1280 : 1; }
+function schSY() { var c = schemeCanvasEl(); return c ? c.height / 768 : 1; }
+function schWorldX(lng, z) { return (lng + 180) / 360 * 256 * Math.pow(2, z); }
+function schWorldY(lat, z) {
+  var r = Math.max(-85, Math.min(85, lat)) * Math.PI / 180;
+  return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 256 * Math.pow(2, z);
+}
+function schGeoToPx(lat, lng) {
+  var c = schemeCanvasEl(); if (!c) return { x: 0, y: 0 };
+  var z = SCHEME_BG.z || 17;
+  var cl = SCHEME_BG.lng != null ? SCHEME_BG.lng : lng, ct = SCHEME_BG.lat != null ? SCHEME_BG.lat : lat;
+  return { x: c.width / 2 + (schWorldX(lng, z) - schWorldX(cl, z)) * schSX(),
+           y: c.height / 2 + (schWorldY(lat, z) - schWorldY(ct, z)) * schSY() };
+}
+function schPxToGeo(x, y) {
+  var c = schemeCanvasEl(); if (!c) return { lat: 0, lng: 0 };
+  var z = SCHEME_BG.z || 17;
+  var cl = SCHEME_BG.lng != null ? SCHEME_BG.lng : 0, ct = SCHEME_BG.lat != null ? SCHEME_BG.lat : 0;
+  var wx = schWorldX(cl, z) + (x - c.width / 2) / schSX();
+  var wy = schWorldY(ct, z) + (y - c.height / 2) / schSY();
+  var n = 256 * Math.pow(2, z);
+  var yy = Math.max(0.001, Math.min(0.999, wy / n));
+  return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * yy))) * 180 / Math.PI,
+           lng: wx / n * 360 - 180 };
+}
 function schemeLoadBg() {
   var p = null;
   try { p = DATA.find(function(x){ return x.id === activePoint; }); } catch(e) {}
   if (!p) return;
-  if (SCHEME_BG.id !== p.id) { schemeCmds = []; schemeCur = null; SCHEME_BG.lat = null; SCHEME_BG.lng = null; SCHEME_BG.dirty = false; SCHEME_BG.ox = 0; SCHEME_BG.oy = 0; }
+  if (SCHEME_BG.id !== p.id) { schemeCmds = []; schemeCur = null; SCHEME_BG.lat = null; SCHEME_BG.lng = null; SCHEME_BG.dirty = false; }
   if (SCHEME_BG.id === p.id && !SCHEME_BG.dirty) { schemeRedraw(); return; }
   if (SCHEME_BG.loading) { SCHEME_BG.need = true; return; }
   var lat = SCHEME_BG.lat != null ? SCHEME_BG.lat : parseFloat(p.lat), lng = SCHEME_BG.lng != null ? SCHEME_BG.lng : parseFloat(p.lng);
@@ -4368,27 +4395,11 @@ function schemeLoadBg() {
       if (done) return; done = true; SCHEME_BG.loading = false;
       if (SCHEME_BG.seq !== seq) return;
       if (failed >= total) { SCHEME_BG.ready = false; SCHEME_BG.img = null; schemeRedraw(); return; }
-      cx.fillStyle = 'rgba(231,76,60,.22)'; cx.beginPath(); cx.arc(W/2, H/2, 36, 0, 6.28); cx.fill();
-      cx.fillStyle = '#e74c3c'; cx.beginPath(); cx.arc(W/2, H/2, 9, 0, 6.28); cx.fill();
-      cx.lineWidth = 3; cx.strokeStyle = '#fff';
-      cx.beginPath(); cx.arc(W/2, H/2, 9, 0, 6.28); cx.stroke();
       cx.fillStyle = 'rgba(255,255,255,.85)'; cx.fillRect(W - 172, H - 20, 168, 16);
       cx.fillStyle = '#666'; cx.font = '11px Arial'; cx.textAlign = 'right';
       cx.fillText('\u00a9 OpenStreetMap contributors', W - 8, H - 7);
       SCHEME_BG.img = cv; SCHEME_BG.ready = true;
-      try {
-        var c2 = schemeCanvasEl();
-        if (c2) {
-          var dpx = Math.pow(2, z);
-          var dlngPx = (rqLng - SCHEME_BG.lng) * 256 * dpx / 360;
-          var latR2 = (SCHEME_BG.lat || 0) * Math.PI / 180;
-          var dlatPx = (SCHEME_BG.lat - rqLat) * 256 * dpx / 360 / Math.cos(latR2);
-          SCHEME_BG.ox = dlngPx / (W / c2.width); SCHEME_BG.oy = dlatPx / (H / c2.height);
-          if (Math.abs(SCHEME_BG.ox) < 2) SCHEME_BG.ox = 0;
-          if (Math.abs(SCHEME_BG.oy) < 2) SCHEME_BG.oy = 0;
-          if (SCHEME_BG.ox || SCHEME_BG.oy) SCHEME_BG.need = true;
-        }
-      } catch(err) {}
+      SCHEME_BG.imgLat = rqLat; SCHEME_BG.imgLng = rqLng;
       schemeRedraw();
       if (SCHEME_BG.need) { SCHEME_BG.need = false; SCHEME_BG.dirty = true; setTimeout(schemeLoadBg, 400); }
     }
@@ -4432,12 +4443,12 @@ function schemeColor(el, c) {
 }
 function schemeUndo() { schemeCur = null; schemeCmds.pop(); schemeRedraw(); }
 function schemeClear() { schemeCmds = []; schemeCur = null; schemeRedraw(); }
-/* масштаб карты в схеме: 15 — дальше, 19 — крупнее; рисунок стоит на месте, двигается только карта */
+/* масштаб карты в схеме: 15 — дальше, 19 — крупнее; рисунок едет вместе с картой */
 function schemeZoom(dir) {
   var c = schemeCanvasEl(); if (!c) return;
   var nz = Math.max(15, Math.min(19, (SCHEME_BG.z || 17) + dir));
   if (nz === (SCHEME_BG.z || 17)) return;
-  SCHEME_BG.z = nz; SCHEME_BG.dirty = true; SCHEME_BG.zooming = true; SCHEME_BG.ox = 0; SCHEME_BG.oy = 0; schemeCur = null;
+  SCHEME_BG.z = nz; SCHEME_BG.dirty = true; SCHEME_BG.zooming = true; schemeCur = null;
   schemeLoadBg();
 }
 function schemePos(e) {
@@ -4445,15 +4456,16 @@ function schemePos(e) {
   return { x: (e.clientX - r.left) * (c.width / r.width),
            y: (e.clientY - r.top) * (c.height / r.height) };
 }
-/* сдвиг карты в схеме: тащим только фон, рисунок остаётся на месте */
+/* сдвиг карты в схеме: карта и рисунок едут вместе, метки остаются на местах */
 function schemePanShift(dxc, dyc) {
   var c = schemeCanvasEl(); if (!c) return;
   if (SCHEME_BG.lat == null || isNaN(SCHEME_BG.lat) || isNaN(SCHEME_BG.lng)) return;
-  var z = SCHEME_BG.z || 17, kx = 1280 / c.width, ky = 768 / c.height;
-  var latR = SCHEME_BG.lat * Math.PI / 180, degPx = 360 / (256 * Math.pow(2, z));
-  SCHEME_BG.lng = (SCHEME_BG.lng || 0) - dxc * kx * degPx;
-  SCHEME_BG.lat = Math.max(-85, Math.min(85, SCHEME_BG.lat + dyc * ky * degPx * Math.cos(latR)));
-  SCHEME_BG.ox += dxc; SCHEME_BG.oy += dyc; SCHEME_BG.dirty = true;
+  var z = SCHEME_BG.z || 17;
+  var degX = 360 / (256 * Math.pow(2, z)) / schSX();
+  SCHEME_BG.lng -= dxc * degX;
+  var latR = SCHEME_BG.lat * Math.PI / 180;
+  SCHEME_BG.lat = Math.max(-85, Math.min(85, SCHEME_BG.lat + dyc * degX / Math.cos(latR)));
+  SCHEME_BG.dirty = true;
   SCHEME_BG._hintUntil = Date.now() + 1500;
   if (!SCHEME_BG._hintT) SCHEME_BG._hintT = setTimeout(function() { SCHEME_BG._hintT = null; schemeRedraw(); }, 1600);
   schemeRedraw();
@@ -4519,9 +4531,16 @@ function schemeDrawCmd(ctx, cmd) {
 function schemeRedraw() {
   var c = schemeCanvasEl(); if (!c) return;
   var ctx = c.getContext('2d');
+  if (SCHEME_BG.lat == null) {
+    try {
+      var fp = DATA.find(function(x){ return x.id === activePoint; });
+      if (fp && fp.lat && fp.lng) { SCHEME_BG.lat = parseFloat(fp.lat); SCHEME_BG.lng = parseFloat(fp.lng); }
+    } catch(e) {}
+  }
   if (SCHEME_BG.ready && SCHEME_BG.img) {
     ctx.fillStyle = '#eef2f6'; ctx.fillRect(0, 0, c.width, c.height);
-    try { ctx.drawImage(SCHEME_BG.img, SCHEME_BG.ox || 0, SCHEME_BG.oy || 0, c.width, c.height); }
+    var off = schGeoToPx(SCHEME_BG.imgLat != null ? SCHEME_BG.imgLat : SCHEME_BG.lat, SCHEME_BG.imgLng != null ? SCHEME_BG.imgLng : SCHEME_BG.lng);
+    try { ctx.drawImage(SCHEME_BG.img, off.x - c.width / 2, off.y - c.height / 2, c.width, c.height); }
     catch(e) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
   } else {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
@@ -4529,11 +4548,31 @@ function schemeRedraw() {
     for (var x = 40; x < c.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke(); }
     for (var y = 40; y < c.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
   }
+  /* штрихи хранятся в геокоординатах — рисуем их в пикселях текущего вида */
   var all = schemeCur ? schemeCmds.concat([schemeCur]) : schemeCmds;
-  for (var i = 0; i < all.length; i++) schemeDrawCmd(ctx, all[i]);
-  /* краткая подсказка, пока карта перетаскивается: рисунок остаётся на месте */
+  for (var i = 0; i < all.length; i++) {
+    var g = all[i];
+    schemeDrawCmd(ctx, { tool: g.tool, color: g.color, w: g.w,
+      from: g.from ? schGeoToPx(g.from.lat, g.from.lng) : null,
+      to: g.to ? schGeoToPx(g.to.lat, g.to.lng) : null,
+      pts: g.pts ? g.pts.map(function(q){ return schGeoToPx(q.lat, q.lng); }) : null });
+  }
+  /* красный кружок — сама точка приёмки: закреплён за своим местом на карте */
+  try {
+    var bp = DATA.find(function(x){ return x.id === activePoint; });
+    if (bp && bp.lat && bp.lng) {
+      var dp = schGeoToPx(parseFloat(bp.lat), parseFloat(bp.lng));
+      if (dp.x > -40 && dp.x < c.width + 40 && dp.y > -40 && dp.y < c.height + 40) {
+        ctx.fillStyle = 'rgba(231,76,60,.22)'; ctx.beginPath(); ctx.arc(dp.x, dp.y, 36, 0, 6.28); ctx.fill();
+        ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(dp.x, dp.y, 9, 0, 6.28); ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = '#fff';
+        ctx.beginPath(); ctx.arc(dp.x, dp.y, 9, 0, 6.28); ctx.stroke();
+      }
+    }
+  } catch(e) {}
+  /* краткая подсказка, пока карта перетаскивается */
   if (SCHEME_BG._hintUntil && Date.now() < SCHEME_BG._hintUntil) {
-    var hm = '🗺 Двигается карта — рисунок закреплён';
+    var hm = '🗺 Рисунок едет вместе с картой';
     ctx.font = '600 20px Arial, sans-serif';
     var hw = ctx.measureText(hm).width, hx = c.width - hw - 30, hy = c.height - 44;
     ctx.fillStyle = 'rgba(20,30,40,0.72)';
@@ -4560,7 +4599,8 @@ function schemeRedraw() {
     }
     schemeDrawing = true;
     try { c.setPointerCapture(e.pointerId); } catch(err) {}
-    var p = schemePos(e);
+    var q = schemePos(e);
+    var p = schPxToGeo(q.x, q.y);
 
     if (SCHEME.tool === 'sign') {
       schemeCmds.push({ tool: 'sign', color: SCHEME.color, from: p, to: p, w: 4 });
@@ -4585,7 +4625,8 @@ function schemeRedraw() {
       e.preventDefault(); return;
     }
     if (!schemeDrawing || !schemeCur) return;
-    var p = schemePos(e);
+    var q = schemePos(e);
+    var p = schPxToGeo(q.x, q.y);
 
     if (SCHEME.tool === 'pen' || SCHEME.tool === 'stripe') schemeCur.pts.push(p);
     else if (SCHEME.tool === 'line') { schemeCur.pts = [schemeCur.pts[0], p]; schemeCur.to = p; }
