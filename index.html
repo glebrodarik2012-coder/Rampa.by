@@ -1,4 +1,5 @@
-<!-- rebuild v84: рисовалка — «Линия» и «Полоса» ведутся рукой (зажал — повёл — отпустил), кнопка «Готово», двойной клик и Enter убраны; линия тянется ровно от точки нажатия -->
+<!-- rebuild v86: кнопка «Рука» убрана — повторное нажатие на активный инструмент снимает его и включает перетаскивание схемы; -->
+<!-- rebuild v85: схему в рисовалке можно двигать — «Рука», перетаскивание двумя пальцами, пробел или правая кнопка мыши; исправлено стирание рисунка при смене масштаба -->
 <!-- rebuild v80: поиск по названию ускорен в разы — запрос Overpass ищет по явным ключам («name», «name:ru», «name:be») вместо regex по всем ключам сразу, а область поиска — видимая часть карты плюс запас, зажатая до ~20 км, вместо прежнего радиуса 50 км -->
 <!DOCTYPE html>
 <html>
@@ -398,7 +399,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v84</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v86</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -544,7 +545,7 @@ window.addEventListener('popstate', function() {
         <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
       </div>
       <canvas id="schemeCanvas" width="960" height="600"></canvas>
-      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут») выбранным цветом, пером — свои пометки; «Линия» — зажмите и ведите: за рукой тянется ровная линия, отпустили — готово; «Полоса» — так же ведётся рукой широкой полупрозрачной лентой; «Запрет» — ставит знак «Въезд запрещён» одним касанием. Схему можно приближать щипком двумя пальцами или колёсиком мыши — и в рисовалке, и в готовых схемах. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
+      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут») выбранным цветом, пером — свои пометки; «Линия» — зажмите и ведите: за рукой тянется ровная линия, отпустили — готово; «Полоса» — так же ведётся рукой широкой полупрозрачной лентой; «Запрет» — ставит знак «Въезд запрещён» одним касанием. Нажали на инструмент ещё раз — он выключился, и схема двигается как обычная карта: тяните пальцем или мышью в любую сторону, щипок и колёсико приближают. Схему можно приближать щипком двумя пальцами или колёсиком мыши — и в рисовалке, и в готовых схемах. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
@@ -4304,7 +4305,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v84");</script>
+<script>console.log("Свободная рампа — версия v85");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
@@ -4329,19 +4330,25 @@ function switchChatTab(tab) {
 /* ---------- Рисовалка схемы ---------- */
 var SCHEME = { tool:'pen', color:'#2c3e50' };
 /* Подложка: кусок карты OpenStreetMap вокруг точки — рисуем поверх карты */
-var SCHEME_BG = { id: null, z: 17, ready: false, img: null, loading: false };
+var SCHEME_BG = { id: null, z: 17, ready: false, img: null, loading: false, lat: null, lng: null, dirty: false, zooming: false, ox: 0, oy: 0, seq: 0, need: false, spaceDown: false };
 function schemeLoadBg() {
   var p = null;
   try { p = DATA.find(function(x){ return x.id === activePoint; }); } catch(e) {}
   if (!p) return;
-  if (SCHEME_BG.id !== p.id) { schemeCmds = []; schemeCur = null; }
-  if (SCHEME_BG.id === p.id) { schemeRedraw(); return; }
-  var lat = parseFloat(p.lat), lng = parseFloat(p.lng);
+  if (SCHEME_BG.id !== p.id) { schemeCmds = []; schemeCur = null; SCHEME_BG.lat = null; SCHEME_BG.lng = null; SCHEME_BG.dirty = false; SCHEME_BG.ox = 0; SCHEME_BG.oy = 0; }
+  if (SCHEME_BG.id === p.id && !SCHEME_BG.dirty) { schemeRedraw(); return; }
+  if (SCHEME_BG.loading) { SCHEME_BG.need = true; return; }
+  var lat = SCHEME_BG.lat != null ? SCHEME_BG.lat : parseFloat(p.lat), lng = SCHEME_BG.lng != null ? SCHEME_BG.lng : parseFloat(p.lng);
   if (isNaN(lat) || isNaN(lng) || (!lat && !lng)) {
     SCHEME_BG.id = p.id; SCHEME_BG.ready = false; SCHEME_BG.img = null; SCHEME_BG.loading = false;
     schemeRedraw(); return;
   }
-  SCHEME_BG.loading = true; SCHEME_BG.id = p.id; SCHEME_BG.ready = false; SCHEME_BG.img = null;
+  SCHEME_BG.lat = lat; SCHEME_BG.lng = lng;
+  var keepOld = SCHEME_BG.ready && SCHEME_BG.img && SCHEME_BG.dirty && !SCHEME_BG.zooming;
+  SCHEME_BG.zooming = false;
+  SCHEME_BG.loading = true; SCHEME_BG.id = p.id; SCHEME_BG.dirty = false;
+  if (!keepOld) { SCHEME_BG.ready = false; SCHEME_BG.img = null; }
+  var seq = ++SCHEME_BG.seq, rqLat = lat, rqLng = lng;
   schemeRedraw();
   try {
     var z = SCHEME_BG.z || 17, n = Math.pow(2, z), cols = 5, rows = 3;
@@ -4358,6 +4365,7 @@ function schemeLoadBg() {
     var loaded = 0, failed = 0, total = cols * rows, done = false;
     function finish() {
       if (done) return; done = true; SCHEME_BG.loading = false;
+      if (SCHEME_BG.seq !== seq) return;
       if (failed >= total) { SCHEME_BG.ready = false; SCHEME_BG.img = null; schemeRedraw(); return; }
       cx.fillStyle = 'rgba(231,76,60,.22)'; cx.beginPath(); cx.arc(W/2, H/2, 36, 0, 6.28); cx.fill();
       cx.fillStyle = '#e74c3c'; cx.beginPath(); cx.arc(W/2, H/2, 9, 0, 6.28); cx.fill();
@@ -4367,7 +4375,21 @@ function schemeLoadBg() {
       cx.fillStyle = '#666'; cx.font = '11px Arial'; cx.textAlign = 'right';
       cx.fillText('\u00a9 OpenStreetMap contributors', W - 8, H - 7);
       SCHEME_BG.img = cv; SCHEME_BG.ready = true;
+      try {
+        var c2 = schemeCanvasEl();
+        if (c2) {
+          var dpx = Math.pow(2, z);
+          var dlngPx = (rqLng - SCHEME_BG.lng) * 256 * dpx / 360;
+          var latR2 = (SCHEME_BG.lat || 0) * Math.PI / 180;
+          var dlatPx = (SCHEME_BG.lat - rqLat) * 256 * dpx / 360 / Math.cos(latR2);
+          SCHEME_BG.ox = dlngPx / (W / c2.width); SCHEME_BG.oy = dlatPx / (H / c2.height);
+          if (Math.abs(SCHEME_BG.ox) < 2) SCHEME_BG.ox = 0;
+          if (Math.abs(SCHEME_BG.oy) < 2) SCHEME_BG.oy = 0;
+          if (SCHEME_BG.ox || SCHEME_BG.oy) SCHEME_BG.need = true;
+        }
+      } catch(err) {}
       schemeRedraw();
+      if (SCHEME_BG.need) { SCHEME_BG.need = false; SCHEME_BG.dirty = true; setTimeout(schemeLoadBg, 400); }
     }
     setTimeout(finish, 6000);
     for (var j = -2; j <= 2; j++) for (var i = -1; i <= 1; i++) (function(j, i) {
@@ -4391,12 +4413,15 @@ function schemeCanvasEl() { return document.getElementById('schemeCanvas'); }
 function schemeFinish() {} /* линия и полоса завершаются сами при отпускании руки */
 function schemeTool(t) {
   schemeFinish();
-  SCHEME.tool = t;
+  /* повторное нажатие на активный инструмент снимает его — и схема двигается картой */
+  SCHEME.tool = (SCHEME.tool === t) ? null : t;
   var map = { pen:'scPen', arrow:'scArrow', dot:'scDot', line:'scLine', stripe:'scStripe', sign:'scSign' };
   ['scPen','scArrow','scDot','scLine','scStripe','scSign'].forEach(function(id) {
     var b = document.getElementById(id);
     if (b) b.className = (map[SCHEME.tool] === id) ? 'on' : '';
   });
+  var cv = document.getElementById('schemeCanvas');
+  if (cv) cv.style.cursor = SCHEME.tool ? 'crosshair' : 'grab';
 }
 function schemeColor(el, c) {
   SCHEME.color = c;
@@ -4419,13 +4444,30 @@ function schemeZoom(dir) {
     if (cm.tool === 'pen' || cm.tool === 'line' || cm.tool === 'stripe') cm.pts = cm.pts.map(sc);
     else { cm.from = sc(cm.from); cm.to = sc(cm.to); }
   });
-  SCHEME_BG.z = nz; SCHEME_BG.id = null; schemeCur = null;
+  SCHEME_BG.z = nz; SCHEME_BG.dirty = true; SCHEME_BG.zooming = true; SCHEME_BG.ox = 0; SCHEME_BG.oy = 0; schemeCur = null;
   schemeLoadBg();
 }
 function schemePos(e) {
   var c = schemeCanvasEl(), r = c.getBoundingClientRect();
   return { x: (e.clientX - r.left) * (c.width / r.width),
            y: (e.clientY - r.top) * (c.height / r.height) };
+}
+/* сдвиг карты в схеме: тащим фон и рисунок вместе, фон подтягиваем новыми тайлами */
+function schemePanShift(dxc, dyc) {
+  var c = schemeCanvasEl(); if (!c) return;
+  if (SCHEME_BG.lat == null || isNaN(SCHEME_BG.lat) || isNaN(SCHEME_BG.lng)) return;
+  var z = SCHEME_BG.z || 17, kx = 1280 / c.width, ky = 768 / c.height;
+  var latR = SCHEME_BG.lat * Math.PI / 180, degPx = 360 / (256 * Math.pow(2, z));
+  SCHEME_BG.lng = (SCHEME_BG.lng || 0) - dxc * kx * degPx;
+  SCHEME_BG.lat = Math.max(-85, Math.min(85, SCHEME_BG.lat + dyc * ky * degPx * Math.cos(latR)));
+  function sh(pt) { return { x: pt.x + dxc, y: pt.y + dyc }; }
+  schemeCmds.forEach(function(cm) {
+    if (cm.tool === 'pen' || cm.tool === 'line' || cm.tool === 'stripe') cm.pts = cm.pts.map(sh);
+    else { cm.from = sh(cm.from); cm.to = sh(cm.to); }
+  });
+  SCHEME_BG.ox += dxc; SCHEME_BG.oy += dyc; SCHEME_BG.dirty = true;
+  schemeRedraw();
+  if (!SCHEME_BG._panT) SCHEME_BG._panT = setTimeout(function() { SCHEME_BG._panT = null; schemeLoadBg(); }, 350);
 }
 function schemeDrawCmd(ctx, cmd) {
   ctx.strokeStyle = cmd.color; ctx.fillStyle = cmd.color;
@@ -4488,7 +4530,8 @@ function schemeRedraw() {
   var c = schemeCanvasEl(); if (!c) return;
   var ctx = c.getContext('2d');
   if (SCHEME_BG.ready && SCHEME_BG.img) {
-    try { ctx.drawImage(SCHEME_BG.img, 0, 0, c.width, c.height); }
+    ctx.fillStyle = '#eef2f6'; ctx.fillRect(0, 0, c.width, c.height);
+    try { ctx.drawImage(SCHEME_BG.img, SCHEME_BG.ox || 0, SCHEME_BG.oy || 0, c.width, c.height); }
     catch(e) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
   } else {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
@@ -4497,15 +4540,27 @@ function schemeRedraw() {
     for (var y = 40; y < c.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
   }
   var all = schemeCur ? schemeCmds.concat([schemeCur]) : schemeCmds;
+  ctx.save(); ctx.translate(SCHEME_BG.ox || 0, SCHEME_BG.oy || 0);
   for (var i = 0; i < all.length; i++) schemeDrawCmd(ctx, all[i]);
+  ctx.restore();
 }
 (function() {
   var c = schemeCanvasEl(); if (!c) return;
+  var pan = null; /* активное перетаскивание схемы */
+  c.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+  function wantPan(e) { return !SCHEME.tool || SCHEME_BG.spaceDown || e.button === 1 || e.button === 2; }
   c.addEventListener('pointerdown', function(e) {
     if (CHAT_TAB !== 'scheme' || document.getElementById('schemePane').style.display === 'none') return;
+    if (!e.isPrimary) return;
+    if (wantPan(e)) {
+      pan = { id: e.pointerId, px: e.clientX, py: e.clientY };
+      try { c.setPointerCapture(e.pointerId); } catch(err) {}
+      e.preventDefault(); return;
+    }
     schemeDrawing = true;
     try { c.setPointerCapture(e.pointerId); } catch(err) {}
     var p = schemePos(e);
+    if (SCHEME_BG.ox || SCHEME_BG.oy) p = { x: p.x - (SCHEME_BG.ox || 0), y: p.y - (SCHEME_BG.oy || 0) };
     if (SCHEME.tool === 'sign') {
       schemeCmds.push({ tool: 'sign', color: SCHEME.color, from: p, to: p, w: 4 });
       schemeRedraw(); schemeDrawing = false;
@@ -4522,15 +4577,23 @@ function schemeRedraw() {
     e.preventDefault();
   });
   c.addEventListener('pointermove', function(e) {
+    if (pan && e.pointerId === pan.id) {
+      var r = c.getBoundingClientRect();
+      schemePanShift((e.clientX - pan.px) * (c.width / r.width), (e.clientY - pan.py) * (c.height / r.height));
+      pan.px = e.clientX; pan.py = e.clientY;
+      e.preventDefault(); return;
+    }
     if (!schemeDrawing || !schemeCur) return;
     var p = schemePos(e);
+    if (SCHEME_BG.ox || SCHEME_BG.oy) p = { x: p.x - (SCHEME_BG.ox || 0), y: p.y - (SCHEME_BG.oy || 0) };
     if (SCHEME.tool === 'pen' || SCHEME.tool === 'stripe') schemeCur.pts.push(p);
     else if (SCHEME.tool === 'line') { schemeCur.pts = [schemeCur.pts[0], p]; schemeCur.to = p; }
     else schemeCur.to = p;
     schemeRedraw();
     e.preventDefault();
   });
-  window.addEventListener('pointerup', function() {
+  function endPointer(e) {
+    if (pan && (!e || e.pointerId === pan.id)) pan = null;
     if (!schemeDrawing) return;
     schemeDrawing = false;
     if (schemeCur) {
@@ -4540,19 +4603,30 @@ function schemeRedraw() {
       }
       schemeCmds.push(schemeCur); schemeCur = null; schemeRedraw();
     }
+  }
+  window.addEventListener('pointerup', endPointer);
+  window.addEventListener('pointercancel', endPointer);
+  /* пробел: зажат — двигаем карту мышью вместо рисования */
+  window.addEventListener('keydown', function(e) {
+    if (e.code !== 'Space' || CHAT_TAB !== 'scheme' || document.getElementById('schemePane').style.display === 'none') return;
+    var t = e.target && e.target.tagName;
+    if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
+    SCHEME_BG.spaceDown = true; e.preventDefault();
   });
+  window.addEventListener('keyup', function(e) { if (e.code === 'Space') SCHEME_BG.spaceDown = false; });
   schemeRedraw();
-  /* приближение схемы без кнопок: колёсико мыши и щипок двумя пальцами */
+  /* приближение и сдвиг схемы без кнопок: колёсико, щипок и перетаскивание двумя пальцами */
   c.addEventListener('wheel', function(e) {
     e.preventDefault();
     schemeZoom(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
-  var pinchD = 0;
+  var pinchD = 0, pinchMid = null;
   function pinchDist(ts) { return Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY); }
+  function pinchMidOf(ts) { return { x: (ts[0].clientX + ts[1].clientX) / 2, y: (ts[0].clientY + ts[1].clientY) / 2 }; }
   c.addEventListener('touchstart', function(e) {
     if (e.touches.length === 2) {
-      schemeDrawing = false; schemeCur = null;
-      pinchD = pinchDist(e.touches);
+      schemeDrawing = false; schemeCur = null; pan = null;
+      pinchD = pinchDist(e.touches); pinchMid = pinchMidOf(e.touches);
       e.preventDefault();
     }
   }, { passive: false });
@@ -4561,10 +4635,15 @@ function schemeRedraw() {
       var d = pinchDist(e.touches);
       while (d / pinchD > 1.25) { schemeZoom(1); pinchD *= 1.25; }
       while (d / pinchD < 0.8)  { schemeZoom(-1); pinchD *= 0.8; }
+      if (pinchMid) {
+        var m = pinchMidOf(e.touches), r = c.getBoundingClientRect();
+        var dx = (m.x - pinchMid.x) * (c.width / r.width), dy = (m.y - pinchMid.y) * (c.height / r.height);
+        if (dx || dy) { schemePanShift(dx, dy); pinchMid = m; }
+      }
       e.preventDefault();
     }
   }, { passive: false });
-  c.addEventListener('touchend', function() { pinchD = 0; });
+  c.addEventListener('touchend', function(e) { if (e.touches.length < 2) { pinchD = 0; pinchMid = null; } });
 })();
 
 /* ---------- Приближение готовых схем: щипок, колёсико, перетаскивание ---------- */
