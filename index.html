@@ -1,3 +1,4 @@
+<!-- rebuild v92: из «Найдено на карте» убирается только точный дубль вашей сохранённой точки («Грин» при сохранённом «ТЦ грин»), похожие места («Братья Гриль» и прочие) остаются на виду;
 <!-- rebuild v91: кнопка закрыть (✕) в шапке окна чата со схемой; проверка дубликата видит частичные названия в обе стороны («гри» → «ТЦ грин»), поиск по карте не фильтруется;
 <!-- rebuild v90: удаление последней схемы теперь вычищает и легаси-поля schemeUrl/schemeBy/schemeAt, иначе схема возвращалась из старого поля;
 <!-- rebuild v89: метки привязаны к карте — едут вместе с ней и остаются там, где нарисованы; красная точка приёмки тоже закреплена за местом -->
@@ -403,7 +404,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v91</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v92</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1645,6 +1646,29 @@ function renderNameSug() {
     }
     function renderExt(merged) {
       if (myId !== NAME_SUG_SEQ) return;
+      /* v92: убираем из «Найдено на карте» только заведение, которое вы уже
+         сохранили как свою точку: сверяем по полным словам без учёта регистра
+         и ё/і/ў — «Грин» исчезнет рядом с сохранённым «ТЦ грин», а похожие
+         места («Братья Гриль» и прочие) остаются на виду. Фильтр работает,
+         только когда жёлтая плашка с вашей точкой тоже показана. */
+      if (own.length) {
+        const ownToks = {};
+        own.forEach(function(p) {
+          const pn = normName(p.name || '');
+          if (pn.length >= 3) ownToks[pn] = true;
+          pn.split(' ').forEach(function(w) { if (w.length >= 3) ownToks[w] = true; });
+        });
+        merged = merged.filter(function(it) {
+          const nm = normName(sugAddrParts(it).name || '');
+          if (!nm) return true;
+          if (ownToks[nm]) return false;
+          const ws = nm.split(' ');
+          for (let k = 0; k < ws.length; k++) {
+            if (ws[k].length >= 3 && ownToks[ws[k]]) return false;
+          }
+          return true;
+        });
+      }
       NAME_SUG_EXT = merged;
       if (!merged.length) { showNone(); return; }
       let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
@@ -4325,7 +4349,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v89: рисунок едет вместе с картой, метки остаются на местах");</script>
+<script>console.log("Свободная рампа — версия v92: дубликат убран из «Найдено на карте», похожие места на месте");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
