@@ -1,3 +1,4 @@
+<!-- rebuild v91: кнопка закрыть (✕) в шапке окна чата со схемой; проверка дубликата видит частичные названия в обе стороны («гри» → «ТЦ грин»), поиск по карте не фильтруется;
 <!-- rebuild v90: удаление последней схемы теперь вычищает и легаси-поля schemeUrl/schemeBy/schemeAt, иначе схема возвращалась из старого поля;
 <!-- rebuild v89: метки привязаны к карте — едут вместе с ней и остаются там, где нарисованы; красная точка приёмки тоже закреплена за местом -->
 <!-- rebuild v88: рисунок закреплён намертво; двигается и приближается только карта; подсказка при перетаскивании -->
@@ -402,7 +403,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v90</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v91</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -500,8 +501,9 @@ window.addEventListener('popstate', function() {
 
 <!-- Чат -->
 <div id="chatModal" class="modal">
-  <div class="box">
+  <div class="box" style="position:relative;">
     <b id="chatTitle">Чат</b>
+    <button class="btn" style="position:absolute;top:10px;right:12px;margin:0;padding:4px 12px;font-size:16px;line-height:1.2;" onclick="closeChat()" title="Закрыть чат">✕</button>
     <div class="rtabs" id="chatTabs" style="margin:8px 0 0;">
       <button class="rtab on" id="tabMsgs" onclick="switchChatTab('msgs')">💬 Сообщения</button>
       <button class="rtab" id="tabScheme" onclick="switchChatTab('scheme')">🗺 Схема заезда</button>
@@ -1577,12 +1579,27 @@ function renderNameSug() {
   if (q.length < 1) { sug.style.display = 'none'; return; }
   const ql = q.toLowerCase();
   const city = curCityName();
-  /* свои точки — вылезают с первой буквы, без Enter;
-     город в форме фильтрует и их (v80) */
-  const cityN = city.toLowerCase().replace(/і/g, 'и');
+  /* v91: проверка дубликата стала умнее — сравниваем названия без учета регистра,
+     буквы ё/і/ў и знаков, частичное совпадение работает в обе стороны:
+     «гри» найдёт «ТЦ грин», а «ТЦ грин, Смолевичи» — сохранённый «ТЦ грин».
+     Поиск по карте при этом не фильтруется — он показывает всё подряд. */
+  function normName(s) {
+    return (s || '').toLowerCase()
+      .replace(/ё/g, 'е').replace(/і/g, 'и').replace(/ў/g, 'у')
+      .replace(/[.,;:!()"'«»\-]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  const qn = normName(q);
+  const cityN = normName(city);
   const own = DATA.filter(function(p) {
-    if ((p.name || '').toLowerCase().indexOf(ql) < 0) return false;
-    if (city && p.city) return p.city.toLowerCase().replace(/і/g, 'и').indexOf(cityN) >= 0;
+    const pn = normName(p.name || '');
+    if (!pn || !qn) return false;
+    let hit;
+    if (qn.length < 2) hit = pn.indexOf(qn) === 0; /* одна буква — только начало слова-названия */
+    else if (pn.indexOf(qn) >= 0) hit = true;      /* ввели часть названия точки */
+    else if (pn.length >= 3 && qn.indexOf(pn) >= 0) hit = true; /* ввели название с лишними словами */
+    else hit = false;
+    if (!hit) return false;
+    if (city && p.city) return normName(p.city).indexOf(cityN) >= 0;
     return true;
   }).slice(0, 5);
   NAME_SUG_OWN = own;
