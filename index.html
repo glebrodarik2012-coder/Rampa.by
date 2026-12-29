@@ -1,4 +1,4 @@
-<!-- rebuild v87: рисунок не двигается вместе с картой — стоит, как нарисован; двигается и приближается только карта -->
+<!-- rebuild v88: рисунок закреплён намертво; двигается и приближается только карта; подсказка при перетаскивании -->
 <!-- rebuild v86: кнопка «Рука» убрана — повторное нажатие на активный инструмент снимает его и включает перетаскивание схемы; -->
 <!-- rebuild v85: схему в рисовалке можно двигать — «Рука», перетаскивание двумя пальцами, пробел или правая кнопка мыши; исправлено стирание рисунка при смене масштаба -->
 <!-- rebuild v80: поиск по названию ускорен в разы — запрос Overpass ищет по явным ключам («name», «name:ru», «name:be») вместо regex по всем ключам сразу, а область поиска — видимая часть карты плюс запас, зажатая до ~20 км, вместо прежнего радиуса 50 км -->
@@ -400,7 +400,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v87</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v88</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -4306,7 +4306,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v87");</script>
+<script>console.log("Свободная рампа — версия v88: рисунок закреплён, двигается только карта");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
@@ -4454,6 +4454,8 @@ function schemePanShift(dxc, dyc) {
   SCHEME_BG.lng = (SCHEME_BG.lng || 0) - dxc * kx * degPx;
   SCHEME_BG.lat = Math.max(-85, Math.min(85, SCHEME_BG.lat + dyc * ky * degPx * Math.cos(latR)));
   SCHEME_BG.ox += dxc; SCHEME_BG.oy += dyc; SCHEME_BG.dirty = true;
+  SCHEME_BG._hintUntil = Date.now() + 1500;
+  if (!SCHEME_BG._hintT) SCHEME_BG._hintT = setTimeout(function() { SCHEME_BG._hintT = null; schemeRedraw(); }, 1600);
   schemeRedraw();
   if (!SCHEME_BG._panT) SCHEME_BG._panT = setTimeout(function() { SCHEME_BG._panT = null; schemeLoadBg(); }, 350);
 }
@@ -4529,6 +4531,19 @@ function schemeRedraw() {
   }
   var all = schemeCur ? schemeCmds.concat([schemeCur]) : schemeCmds;
   for (var i = 0; i < all.length; i++) schemeDrawCmd(ctx, all[i]);
+  /* краткая подсказка, пока карта перетаскивается: рисунок остаётся на месте */
+  if (SCHEME_BG._hintUntil && Date.now() < SCHEME_BG._hintUntil) {
+    var hm = '🗺 Двигается карта — рисунок закреплён';
+    ctx.font = '600 20px Arial, sans-serif';
+    var hw = ctx.measureText(hm).width, hx = c.width - hw - 30, hy = c.height - 44;
+    ctx.fillStyle = 'rgba(20,30,40,0.72)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(hx, hy, hw + 20, 32, 9); else ctx.rect(hx, hy, hw + 20, 32);
+    ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(hm, hx + 10, hy + 17);
+    ctx.textBaseline = 'alphabetic';
+  }
 }
 (function() {
   var c = schemeCanvasEl(); if (!c) return;
@@ -4713,6 +4728,7 @@ function sendScheme() {
   if (!schemeCmds.length) { alert('Нарисуйте схему — пока холст пустой'); return; }
   var btn = document.getElementById('schemeSendBtn');
   btn.disabled = true; btn.textContent = 'Отправляем...';
+  SCHEME_BG._hintUntil = 0; schemeRedraw();
   schemeCanvasEl().toBlob(function(blob) {
     var file = new File([blob], 'схема-заезда.jpg', { type: 'image/jpeg' });
     uploadFile(file, null, function(res) {
@@ -4738,6 +4754,7 @@ function saveScheme() {
   SCHEME_SAVING = true;
   var btn = document.getElementById('schemeSaveBtn');
   btn.disabled = true; btn.textContent = 'Сохраняем...';
+  SCHEME_BG._hintUntil = 0; schemeRedraw();
   schemeCanvasEl().toBlob(function(blob) {
     var file = new File([blob], 'схема-заезда.jpg', { type: 'image/jpeg' });
     uploadFile(file, null, function(res) {
