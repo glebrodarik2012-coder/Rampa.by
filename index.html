@@ -1,4 +1,4 @@
-<!-- rebuild v96: одинаковые заведения из разных источников склеиваются в один пункт «Найдено на карте» (совпадает название и место ближе ~80 м) — пометка «эта точка уже отмечена на карте» теперь одна на здание, а не на каждый источник; <!-- rebuild v95: зелёная пометка ставится только при совпадении названия и места (не дальше 300 метров) — однофамильцы из других городов больше не получают метку; текст пометки: «эта точка уже отмечена на карте»;
+<!-- rebuild v97: близнецы из разных источников склеиваются ещё и по совпадающему адресу (улица, дом, город), не только по точкам ближе 80 м; у выжившего пункта телефон и часы забираются у скрытого близнеца; <!-- rebuild v96: одинаковые заведения из разных источников склеиваются в один пункт «Найдено на карте» (совпадает название и место ближе ~80 м) — пометка «эта точка уже отмечена на карте» теперь одна на здание, а не на каждый источник; <!-- rebuild v95: зелёная пометка ставится только при совпадении названия и места (не дальше 300 метров) — однофамильцы из других городов больше не получают метку; текст пометки: «эта точка уже отмечена на карте»;
 <!-- rebuild v94: дубли из «Найдено на карте» больше не скрываются — помечаются зелёной меткой и остаются в списке; синяя плашка про скрытый дубль убрана; «не нашлось» появляется только когда поиск реально ничего не вернул;
 <!-- rebuild v93: если после скрытия дубля на карте не осталось ничего — честно сообщаем, что нашлась ваша же точка (а не «не нашлось»); дубль определяется вложенностью названий целиком, общие слова («тц») больше не считают местом дублем;
 <!-- rebuild v92: из «Найдено на карте» убирается только точный дубль вашей сохранённой точки («Грин» при сохранённом «ТЦ грин»), похожие места («Братья Гриль» и прочие) остаются на виду;
@@ -407,7 +407,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v96</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v97</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1854,10 +1854,12 @@ function nameVariants(q) {
 /* v96: одно и то же заведение разные источники (Overpass, Nominatim, Photon)
    возвращают каждый со своими координатами — до метра-трёх разницы, а иногда
    и до пары десятков метров (одна точка магазина в OSM нанесена дважды).
-   Теперь дубли склеиваются: совпадает название (без учёта регистра и ё/і/ў)
-   и место ближе ~80 метров — в «Найдено на карте» остаётся один пункт,
-   и пометка «эта точка уже отмечена на карте» ставится один раз на здание,
-   а не на каждый источник. */
+   v97: координаты источников расходятся и дальше 80 метров (магазин размечен
+   по контуру здания и по точке входа), поэтому склейка стала двухступенчатой:
+   близнецы — это совпавшее название (без учёта регистра и ё/і/ў) и совпадающий
+   адрес (улица, дом, город); если адреса записаны по-разному — работает
+   прежний запасной путь «точки ближе 80 метров». В «Найдено на карте» остаётся
+   один пункт, пометка «эта точка уже отмечена на карте» — одна на здание. */
 function dedupeName(s) {
   return (s || '').toLowerCase()
     .replace(/ё/g, 'е').replace(/і/g, 'и').replace(/ў/g, 'у')
@@ -1868,6 +1870,14 @@ function sugMeters(la1, ln1, la2, ln2) {
   const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(la1 * r1) * Math.cos(la2 * r1) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
   return 12742000 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+/* v97: адрес пункта в едином виде — «улица, дом, город» без знаков и регистра */
+function dedupeAddrKey(it) {
+  const a = (it && it.address) || {};
+  const road = [a.pedestrian, a.road, a.residential, a.footway, a.hamlet].filter(Boolean)[0] || '';
+  const house = a.house_number || '';
+  const city = a.city || a.town || a.village || a.municipality || a.suburb || '';
+  return dedupeName([road, house].filter(Boolean).join(' ') + ' ' + city);
 }
 function dedupeRows(arr) {
   const out = [];
@@ -1882,8 +1892,20 @@ function dedupeRows(arr) {
       const pn = dedupeName((out[j].display_name || '').split(',')[0] || '');
       if (pn !== nm) continue;
       const pla = Number(out[j].lat), pln = Number(out[j].lng !== undefined ? out[j].lng : out[j].lon);
-      if (isFinite(pla) && isFinite(pln) && okGeo) {
-        if (sugMeters(la, ln, pla, pln) <= 80) return; /* близнец другого источника — прячем */
+      let twin = false;
+      /* близнец другого источника: точки рядом или совпадает адрес */
+      if (isFinite(pla) && isFinite(pln) && okGeo && sugMeters(la, ln, pla, pln) <= 80) twin = true;
+      if (!twin) {
+        const ka = dedupeAddrKey(it), kb = dedupeAddrKey(out[j]);
+        if (ka && kb && ka === kb) twin = true;
+      }
+      if (twin) {
+        /* выживший пункт забирает у близнеца то, чего у него нет:
+           телефон, часы работы, адрес */
+        if (!out[j]._phone && it._phone) out[j]._phone = it._phone;
+        if (!out[j]._oh && it._oh) out[j]._oh = it._oh;
+        if (dedupeAddrKey(it) && !dedupeAddrKey(out[j])) out[j].address = it.address;
+        return; /* близнец — прячем */
       }
     }
     if (out._keys && out._keys[k]) return;
