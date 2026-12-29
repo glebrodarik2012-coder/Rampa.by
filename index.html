@@ -1,4 +1,4 @@
-<!-- rebuild v82: рисовалка — новые инструменты «Линия» и «Полоса» (ломаная из щелчков, завершение двойным кликом или «Готово»); двойной тап больше не приближает карту -->
+<!-- rebuild v83: рисовалка — «Линия» и «Полоса» ведутся рукой (зажал — повёл — отпустил), кнопка «Готово», двойной клик и Enter убраны; линия тянется ровно от точки нажатия -->
 <!-- rebuild v80: поиск по названию ускорен в разы — запрос Overpass ищет по явным ключам («name», «name:ru», «name:be») вместо regex по всем ключам сразу, а область поиска — видимая часть карты плюс запас, зажатая до ~20 км, вместо прежнего радиуса 50 км -->
 <!DOCTYPE html>
 <html>
@@ -398,7 +398,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v82</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v83</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -531,9 +531,8 @@ window.addEventListener('popstate', function() {
         <button type="button" id="scPen" class="on" onclick="schemeTool('pen')">✏️ Перо</button>
         <button type="button" id="scArrow" onclick="schemeTool('arrow')">➜ Заезд (стрелка)</button>
         <button type="button" id="scDot" onclick="schemeTool('dot')">● Точка</button>
-        <button type="button" id="scLine" onclick="schemeTool('line')" title="Линия: щелчки ставят точки, двойной клик или «Готово» завершает">／ Линия</button>
-        <button type="button" id="scStripe" onclick="schemeTool('stripe')" title="Полоса: широкая полупрозрачная лента">▬ Полоса</button>
-        <button type="button" id="scDone" onclick="schemeFinish()" title="Завершить линию или полосу">✔ Готово</button>
+        <button type="button" id="scLine" onclick="schemeTool('line')" title="Линия: зажмите и ведите — отпустили, и линия готова">／ Линия</button>
+        <button type="button" id="scStripe" onclick="schemeTool('stripe')" title="Полоса: зажмите и проведите — широкая полупрозрачная лента">▬ Полоса</button>
         <span class="schemesep"></span>
         <button type="button" onclick="schemeZoom(1)" title="Крупнее">🔍➕ Крупнее</button>
         <button type="button" onclick="schemeZoom(-1)" title="Дальше">🔍➖ Дальше</button>
@@ -544,7 +543,7 @@ window.addEventListener('popstate', function() {
         <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
       </div>
       <canvas id="schemeCanvas" width="960" height="600"></canvas>
-      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут») выбранным цветом, пером — свои пометки; «Линия» — ровная линия по щелчкам, «Полоса» — широкая полупрозрачная лента, обе завершаются двойным кликом или кнопкой «Готово». «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
+      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут») выбранным цветом, пером — свои пометки; «Линия» — зажмите и ведите: за рукой тянется ровная линия, отпустили — готово; «Полоса» — так же ведётся рукой широкой полупрозрачной лентой. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
@@ -4304,7 +4303,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v82");</script>
+<script>console.log("Свободная рампа — версия v83");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
@@ -4388,12 +4387,7 @@ function schemeLoadBg() {
 }
 var schemeCmds = [], schemeCur = null, schemeDrawing = false;
 function schemeCanvasEl() { return document.getElementById('schemeCanvas'); }
-function schemeFinish() {
-  if (schemeCur && (schemeCur.tool === 'line' || schemeCur.tool === 'stripe')) {
-    if (schemeCur.pts.length > 1) schemeCmds.push(schemeCur);
-    schemeCur = null; schemeRedraw();
-  }
-}
+function schemeFinish() {} /* линия и полоса завершаются сами при отпускании руки */
 function schemeTool(t) {
   schemeFinish();
   SCHEME.tool = t;
@@ -4409,13 +4403,7 @@ function schemeColor(el, c) {
   for (var i = 0; i < all.length; i++) all[i].classList.remove('on');
   if (el) el.classList.add('on');
 }
-function schemeUndo() {
-  if (schemeCur && (schemeCur.tool === 'line' || schemeCur.tool === 'stripe')) {
-    if (schemeCur.pts.length > 1) { schemeCur.pts.pop(); schemeRedraw(); return; }
-    schemeCur = null; schemeRedraw(); return;
-  }
-  schemeCmds.pop(); schemeRedraw();
-}
+function schemeUndo() { schemeCur = null; schemeCmds.pop(); schemeRedraw(); }
 function schemeClear() { schemeCmds = []; schemeCur = null; schemeRedraw(); }
 /* масштаб карты в схеме: 15 — дальше, 19 — крупнее; рисунок пересчитывается под новую карту */
 function schemeZoom(dir) {
@@ -4508,8 +4496,7 @@ function schemeRedraw() {
     try { c.setPointerCapture(e.pointerId); } catch(err) {}
     var p = schemePos(e);
     if (SCHEME.tool === 'line' || SCHEME.tool === 'stripe') {
-      if (schemeCur && schemeCur.tool === SCHEME.tool) schemeCur.pts.push(p);
-      else schemeCur = { tool: SCHEME.tool, color: SCHEME.color, pts: [p], w: SCHEME.tool === 'stripe' ? 18 : 4 };
+      schemeCur = { tool: SCHEME.tool, color: SCHEME.color, pts: [p], from: p, to: p, w: SCHEME.tool === 'stripe' ? 18 : 4 };
       schemeRedraw();
       e.preventDefault();
       return;
@@ -4521,7 +4508,9 @@ function schemeRedraw() {
   c.addEventListener('pointermove', function(e) {
     if (!schemeDrawing || !schemeCur) return;
     var p = schemePos(e);
-    if (SCHEME.tool === 'pen') schemeCur.pts.push(p); else schemeCur.to = p;
+    if (SCHEME.tool === 'pen' || SCHEME.tool === 'stripe') schemeCur.pts.push(p);
+    else if (SCHEME.tool === 'line') { schemeCur.pts = [schemeCur.pts[0], p]; schemeCur.to = p; }
+    else schemeCur.to = p;
     schemeRedraw();
     e.preventDefault();
   });
@@ -4529,19 +4518,12 @@ function schemeRedraw() {
     if (!schemeDrawing) return;
     schemeDrawing = false;
     if (schemeCur) {
-      if (schemeCur.tool === 'line' || schemeCur.tool === 'stripe') return; /* ждёт следующих точек */
+      if (SCHEME.tool === 'line' && schemeCur.pts.length === 2) {
+        var dx = schemeCur.pts[1].x - schemeCur.pts[0].x, dy = schemeCur.pts[1].y - schemeCur.pts[0].y;
+        if (Math.sqrt(dx*dx + dy*dy) < 6) { schemeCur = null; schemeRedraw(); return; }
+      }
       schemeCmds.push(schemeCur); schemeCur = null; schemeRedraw();
     }
-  });
-  c.addEventListener('dblclick', function(e) { e.preventDefault(); schemeFinish(); });
-  document.addEventListener('keydown', function(e) {
-    if (e.key !== 'Enter') return;
-    var pane = document.getElementById('schemePane');
-    if (!pane || pane.style.display === 'none') return;
-    if (CHAT_TAB !== 'scheme') return;
-    var a = document.activeElement;
-    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')) return;
-    schemeFinish();
   });
   schemeRedraw();
 })();
