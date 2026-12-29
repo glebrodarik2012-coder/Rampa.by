@@ -1,4 +1,5 @@
-<!-- rebuild v94: дубли из «Найдено на карте» больше не скрываются — помечаются зелёной меткой «это и есть ваша точка "…"» и остаются в списке; синяя плашка про скрытый дубль убрана; «не нашлось» появляется только когда поиск реально ничего не вернул;
+<!-- rebuild v95: зелёная пометка ставится только при совпадении названия и места (не дальше 300 метров) — однофамильцы из других городов больше не получают метку; текст пометки: «эта точка уже отмечена на карте»;
+<!-- rebuild v94: дубли из «Найдено на карте» больше не скрываются — помечаются зелёной меткой и остаются в списке; синяя плашка про скрытый дубль убрана; «не нашлось» появляется только когда поиск реально ничего не вернул;
 <!-- rebuild v93: если после скрытия дубля на карте не осталось ничего — честно сообщаем, что нашлась ваша же точка (а не «не нашлось»); дубль определяется вложенностью названий целиком, общие слова («тц») больше не считают местом дублем;
 <!-- rebuild v92: из «Найдено на карте» убирается только точный дубль вашей сохранённой точки («Грин» при сохранённом «ТЦ грин»), похожие места («Братья Гриль» и прочие) остаются на виду;
 <!-- rebuild v91: кнопка закрыть (✕) в шапке окна чата со схемой; проверка дубликата видит частичные названия в обе стороны («гри» → «ТЦ грин»), поиск по карте не фильтруется;
@@ -406,7 +407,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v94</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v95</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1648,13 +1649,12 @@ function renderNameSug() {
     }
     function renderExt(merged) {
       if (myId !== NAME_SUG_SEQ) return;
-      /* v94: «Найдено на карте» показывает всё как есть; заведение, которое
-         вы уже сохранили как свою точку («Грин» рядом с сохранённым
-         «ТЦ грин»), получает зелёную пометку «это и есть ваша точка» —
-         но остаётся в списке и по нему можно тапнуть. Похожие места
-         («Братья Гриль» и прочие) показываются как раньше. */
-      /* v94: дубль больше не прячется — напротив, помечается зелёной меткой
-         «это и есть ваша точка», а похожие места остаются как были. */
+      /* v95: «Найдено на карте» показывает всё как есть; заведение, которое
+         совпало с вашей сохранённой точкой и по названию, и по месту
+         (не дальше 300 метров), получает зелёную пометку «эта точка
+         уже отмечена на карте» — но остаётся в списке, и по нему можно
+         тапнуть. Однофамильцы из других городов («Грины» Минска при
+         вашей точке в Смолевичах) остаются обычными местами без метки. */
       if (own.length) {
         const ownPairs = own.map(function(p) {
           return { p: p, pn: normName(p.name || '') };
@@ -1663,12 +1663,25 @@ function renderNameSug() {
           it._ownDup = null;
           const nm = normName(sugAddrParts(it).name || '');
           if (!nm) return;
+          /* v95: пометка ставится только при совпадении и названия, и места.
+             Название — вкладывается целиком («Грин» ⊂ «ТЦ грин»), место —
+             найденное заведение стоит не дальше 300 метров от вашей точки.
+             Без проверки места метку получали бы все «Грины» Минска,
+             когда ваша «ТЦ грин» сохранена в Смолевичах. */
+          const la = Number(it.lat), ln = Number(it.lng !== undefined ? it.lng : it.lon);
+          if (!isFinite(la) || !isFinite(ln)) return;
           for (let k = 0; k < ownPairs.length; k++) {
-            const pn = ownPairs[k].pn;
-            /* дубль — только если названия вкладываются целиком («Грин» ⊂ «ТЦ грин»).
-               Общие отдельные слова («тц») дублем не считаем — иначе метку
-               получали бы чужие «ТЦ Немига». */
-            if (pn.indexOf(nm) >= 0 || nm.indexOf(pn) >= 0) { it._ownDup = ownPairs[k].p; break; }
+            const pn = ownPairs[k].pn, op = ownPairs[k].p;
+            if (pn.indexOf(nm) < 0 && nm.indexOf(pn) < 0) continue;
+            const dla = Number(op.lat);
+            if (!isFinite(dla)) continue;
+            const dln = Number(op.lng);
+            if (!isFinite(dln)) continue;
+            const r1 = Math.PI / 180, dLat = (dla - la) * r1, dLng = (dln - ln) * r1;
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(la * r1) * Math.cos(dla * r1) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+            const dist = 12742000 * Math.asin(Math.sqrt(a));
+            if (dist <= 300) { it._ownDup = op; break; }
           }
         });
       }
@@ -1684,7 +1697,7 @@ function renderNameSug() {
         const tag = it._phone ? ' <span style="color:#1e8449;font-size:11px">📞 телефон есть</span>' : '';
         /* v94: пометка «это и есть ваша точка» — зелёная метка рядом с названием */
         const dupTag = it._ownDup
-          ? ' <span style="background:#e8f7ee;color:#1e8449;border:1px solid #9fd8b4;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:bold;white-space:nowrap;">📍 это и есть ваша точка «' + esc(it._ownDup.name) + '»</span>'
+          ? ' <span style="background:#e8f7ee;color:#1e8449;border:1px solid #9fd8b4;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:bold;white-space:nowrap;">📍 эта точка уже отмечена на карте</span>'
           : '';
         return '<div class="sugitem sugmap" onclick="pickMapSug(' + i + ')"><span class="sugicon">' + sugIcon(it.class, it.type) + '</span>' +
           '<span class="sugmain"><b>' + esc(parts.name) + '</b>' + tag + dupTag +
