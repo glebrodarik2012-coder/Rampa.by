@@ -1,4 +1,4 @@
-<!-- rebuild v95: зелёная пометка ставится только при совпадении названия и места (не дальше 300 метров) — однофамильцы из других городов больше не получают метку; текст пометки: «эта точка уже отмечена на карте»;
+<!-- rebuild v96: одинаковые заведения из разных источников склеиваются в один пункт «Найдено на карте» (совпадает название и место ближе ~80 м) — пометка «эта точка уже отмечена на карте» теперь одна на здание, а не на каждый источник; <!-- rebuild v95: зелёная пометка ставится только при совпадении названия и места (не дальше 300 метров) — однофамильцы из других городов больше не получают метку; текст пометки: «эта точка уже отмечена на карте»;
 <!-- rebuild v94: дубли из «Найдено на карте» больше не скрываются — помечаются зелёной меткой и остаются в списке; синяя плашка про скрытый дубль убрана; «не нашлось» появляется только когда поиск реально ничего не вернул;
 <!-- rebuild v93: если после скрытия дубля на карте не осталось ничего — честно сообщаем, что нашлась ваша же точка (а не «не нашлось»); дубль определяется вложенностью названий целиком, общие слова («тц») больше не считают местом дублем;
 <!-- rebuild v92: из «Найдено на карте» убирается только точный дубль вашей сохранённой точки («Грин» при сохранённом «ТЦ грин»), похожие места («Братья Гриль» и прочие) остаются на виду;
@@ -407,7 +407,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v95</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v96</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1851,17 +1851,45 @@ function nameVariants(q) {
   }
   return [q];
 }
+/* v96: одно и то же заведение разные источники (Overpass, Nominatim, Photon)
+   возвращают каждый со своими координатами — до метра-трёх разницы, а иногда
+   и до пары десятков метров (одна точка магазина в OSM нанесена дважды).
+   Теперь дубли склеиваются: совпадает название (без учёта регистра и ё/і/ў)
+   и место ближе ~80 метров — в «Найдено на карте» остаётся один пункт,
+   и пометка «эта точка уже отмечена на карте» ставится один раз на здание,
+   а не на каждый источник. */
+function dedupeName(s) {
+  return (s || '').toLowerCase()
+    .replace(/ё/g, 'е').replace(/і/g, 'и').replace(/ў/g, 'у')
+    .replace(/[.,;:!()"'«»\-]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function sugMeters(la1, ln1, la2, ln2) {
+  const r1 = Math.PI / 180, dLat = (la2 - la1) * r1, dLng = (ln2 - ln1) * r1;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(la1 * r1) * Math.cos(la2 * r1) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 12742000 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
 function dedupeRows(arr) {
-  const seen = {}, out = [];
+  const out = [];
   (arr || []).forEach(function(it) {
     if (!it) return;
-    const nm = ((it.display_name || '').split(',')[0] || '').trim().toLowerCase();
+    const nm = dedupeName((it.display_name || '').split(',')[0] || '');
     const la = Number(it.lat), ln = Number(it.lng !== undefined ? it.lng : it.lon);
-    const k = (isFinite(la) && isFinite(ln))
-      ? nm + '@' + la.toFixed(4) + ',' + ln.toFixed(4)
-      : nm + '@' + Math.random();
-    if (seen[k]) return;
-    seen[k] = 1; out.push(it);
+    const okGeo = isFinite(la) && isFinite(ln);
+    /* точный повтор (то же имя, тот же округлённый адрес) — как раньше */
+    const k = okGeo ? nm + '@' + la.toFixed(4) + ',' + ln.toFixed(4) : nm + '@' + Math.random();
+    for (let j = 0; j < out.length; j++) {
+      const pn = dedupeName((out[j].display_name || '').split(',')[0] || '');
+      if (pn !== nm) continue;
+      const pla = Number(out[j].lat), pln = Number(out[j].lng !== undefined ? out[j].lng : out[j].lon);
+      if (isFinite(pla) && isFinite(pln) && okGeo) {
+        if (sugMeters(la, ln, pla, pln) <= 80) return; /* близнец другого источника — прячем */
+      }
+    }
+    if (out._keys && out._keys[k]) return;
+    if (!out._keys) out._keys = {};
+    out._keys[k] = 1;
+    out.push(it);
   });
   return out;
 }
@@ -4373,7 +4401,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v93: если дубль был единственным совпадением на карте, сообщаем об этом честно вместо «не нашлось»");</script>
+<script>console.log("Свободная рампа — версия v96: дубли одного заведения из разных источников склеены — пометка «эта точка уже отмечена на карте» одна на здание");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
