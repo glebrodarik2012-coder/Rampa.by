@@ -1,3 +1,4 @@
+<!-- rebuild v82: рисовалка — новые инструменты «Линия» и «Полоса» (ломаная из щелчков, завершение двойным кликом или «Готово»); двойной тап больше не приближает карту -->
 <!-- rebuild v80: поиск по названию ускорен в разы — запрос Overpass ищет по явным ключам («name», «name:ru», «name:be») вместо regex по всем ключам сразу, а область поиска — видимая часть карты плюс запас, зажатая до ~20 км, вместо прежнего радиуса 50 км -->
 <!DOCTYPE html>
 <html>
@@ -9,6 +10,7 @@
 <meta name="keywords" content="Свободная рампа, монитор очередей, точки приёмки, приёмка, водители">
  <style>
   * { box-sizing: border-box; }
+  button, select, input, label { touch-action: manipulation; }
   body { margin: 0; font-family: Arial, sans-serif; background: #f4f6f8; }
   header { background: #2c3e50; color: #fff; padding: 10px 12px 44px; font-size: 18px; font-weight: bold;
            display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -396,7 +398,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v81</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v82</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -529,6 +531,9 @@ window.addEventListener('popstate', function() {
         <button type="button" id="scPen" class="on" onclick="schemeTool('pen')">✏️ Перо</button>
         <button type="button" id="scArrow" onclick="schemeTool('arrow')">➜ Заезд (стрелка)</button>
         <button type="button" id="scDot" onclick="schemeTool('dot')">● Точка</button>
+        <button type="button" id="scLine" onclick="schemeTool('line')" title="Линия: щелчки ставят точки, двойной клик или «Готово» завершает">／ Линия</button>
+        <button type="button" id="scStripe" onclick="schemeTool('stripe')" title="Полоса: широкая полупрозрачная лента">▬ Полоса</button>
+        <button type="button" id="scDone" onclick="schemeFinish()" title="Завершить линию или полосу">✔ Готово</button>
         <span class="schemesep"></span>
         <button type="button" onclick="schemeZoom(1)" title="Крупнее">🔍➕ Крупнее</button>
         <button type="button" onclick="schemeZoom(-1)" title="Дальше">🔍➖ Дальше</button>
@@ -539,7 +544,7 @@ window.addEventListener('popstate', function() {
         <span class="schemecolor" style="background:#2980b9" onclick="schemeColor(this,'#2980b9')" title="Синий"></span>
       </div>
       <canvas id="schemeCanvas" width="960" height="600"></canvas>
-      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут») выбранным цветом, пером — свои пометки. «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
+      <div style="font-size:12px;color:#888;margin-top:4px;">Рисуйте поверх карты точки: «Заезд» — стрелкой, «Точка» — меткой («стойте здесь», «въезд тут») выбранным цветом, пером — свои пометки; «Линия» — ровная линия по щелчкам, «Полоса» — широкая полупрозрачная лента, обе завершаются двойным кликом или кнопкой «Готово». «Крупнее/Дальше» меняют масштаб карты, рисунок остаётся на своих местах. Красный кружок в центре — сама точка. «Очистить» стирает только рисунок, карта остаётся. «Сохранить» добавляет вашу схему на точку — схема не заменяет чужие, все копятся списком, их можно листать, лайкать 👍 и дизлайкать 👎; основная — та, у которой 👍 минус 👎 больше, она показывается первой. Кнопка 🗑 у схемы видна только админам и её автору. «✏️ Нарисовать свою схему» открывает чистый холст поверх карты. «Отправить в чат» — показать рисунок в переписке.</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
         <button class="btn" onclick="schemeUndo()">↩ Отменить</button>
         <button class="btn" onclick="schemeClear()">🗑 Очистить</button>
@@ -4299,7 +4304,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v81");</script>
+<script>console.log("Свободная рампа — версия v82");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
@@ -4383,10 +4388,17 @@ function schemeLoadBg() {
 }
 var schemeCmds = [], schemeCur = null, schemeDrawing = false;
 function schemeCanvasEl() { return document.getElementById('schemeCanvas'); }
+function schemeFinish() {
+  if (schemeCur && (schemeCur.tool === 'line' || schemeCur.tool === 'stripe')) {
+    if (schemeCur.pts.length > 1) schemeCmds.push(schemeCur);
+    schemeCur = null; schemeRedraw();
+  }
+}
 function schemeTool(t) {
+  schemeFinish();
   SCHEME.tool = t;
-  var map = { pen:'scPen', arrow:'scArrow', dot:'scDot' };
-  ['scPen','scArrow','scDot'].forEach(function(id) {
+  var map = { pen:'scPen', arrow:'scArrow', dot:'scDot', line:'scLine', stripe:'scStripe' };
+  ['scPen','scArrow','scDot','scLine','scStripe'].forEach(function(id) {
     var b = document.getElementById(id);
     if (b) b.className = (map[SCHEME.tool] === id) ? 'on' : '';
   });
@@ -4397,7 +4409,13 @@ function schemeColor(el, c) {
   for (var i = 0; i < all.length; i++) all[i].classList.remove('on');
   if (el) el.classList.add('on');
 }
-function schemeUndo() { schemeCmds.pop(); schemeRedraw(); }
+function schemeUndo() {
+  if (schemeCur && (schemeCur.tool === 'line' || schemeCur.tool === 'stripe')) {
+    if (schemeCur.pts.length > 1) { schemeCur.pts.pop(); schemeRedraw(); return; }
+    schemeCur = null; schemeRedraw(); return;
+  }
+  schemeCmds.pop(); schemeRedraw();
+}
 function schemeClear() { schemeCmds = []; schemeCur = null; schemeRedraw(); }
 /* масштаб карты в схеме: 15 — дальше, 19 — крупнее; рисунок пересчитывается под новую карту */
 function schemeZoom(dir) {
@@ -4408,8 +4426,8 @@ function schemeZoom(dir) {
   var cx0 = c.width / 2, cy0 = c.height / 2;
   function sc(pt) { return { x: cx0 + (pt.x - cx0) * f, y: cy0 + (pt.y - cy0) * f }; }
   schemeCmds.forEach(function(cm) {
-    cm.w = Math.max(1, Math.min(40, (cm.w || (cm.tool === 'pen' ? 5 : 4)) * f));
-    if (cm.tool === 'pen') cm.pts = cm.pts.map(sc);
+    cm.w = Math.max(1, Math.min(60, (cm.w || (cm.tool === 'pen' ? 5 : cm.tool === 'stripe' ? 18 : 4)) * f));
+    if (cm.tool === 'pen' || cm.tool === 'line' || cm.tool === 'stripe') cm.pts = cm.pts.map(sc);
     else { cm.from = sc(cm.from); cm.to = sc(cm.to); }
   });
   SCHEME_BG.z = nz; SCHEME_BG.id = null; schemeCur = null;
@@ -4422,13 +4440,27 @@ function schemePos(e) {
 }
 function schemeDrawCmd(ctx, cmd) {
   ctx.strokeStyle = cmd.color; ctx.fillStyle = cmd.color;
-  ctx.lineWidth = Math.max(1, Math.min(40, cmd.w || (cmd.tool === 'pen' ? 5 : 4)));
+  ctx.lineWidth = Math.max(1, Math.min(60, cmd.w || (cmd.tool === 'pen' ? 5 : cmd.tool === 'stripe' ? 18 : 4)));
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (cmd.tool === 'pen') {
     if (cmd.pts.length < 2) { if (cmd.pts.length === 1) { ctx.beginPath(); ctx.arc(cmd.pts[0].x, cmd.pts[0].y, 2.5, 0, 6.28); ctx.fill(); } return; }
     ctx.beginPath(); ctx.moveTo(cmd.pts[0].x, cmd.pts[0].y);
     for (var i = 1; i < cmd.pts.length; i++) ctx.lineTo(cmd.pts[i].x, cmd.pts[i].y);
     ctx.stroke();
+  } else if (cmd.tool === 'line') {
+    if (cmd.pts.length === 1) { ctx.beginPath(); ctx.arc(cmd.pts[0].x, cmd.pts[0].y, 3, 0, 6.28); ctx.fill(); return; }
+    ctx.beginPath(); ctx.moveTo(cmd.pts[0].x, cmd.pts[0].y);
+    for (var i = 1; i < cmd.pts.length; i++) ctx.lineTo(cmd.pts[i].x, cmd.pts[i].y);
+    ctx.stroke();
+  } else if (cmd.tool === 'stripe') {
+    if (cmd.pts.length === 1) { ctx.beginPath(); ctx.arc(cmd.pts[0].x, cmd.pts[0].y, 3, 0, 6.28); ctx.fill(); return; }
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = Math.max(8, Math.min(60, cmd.w || 18));
+    ctx.beginPath(); ctx.moveTo(cmd.pts[0].x, cmd.pts[0].y);
+    for (var i = 1; i < cmd.pts.length; i++) ctx.lineTo(cmd.pts[i].x, cmd.pts[i].y);
+    ctx.stroke();
+    ctx.restore();
   } else if (cmd.tool === 'rect') {
     var x = Math.min(cmd.from.x, cmd.to.x), y = Math.min(cmd.from.y, cmd.to.y);
     var w = Math.abs(cmd.to.x - cmd.from.x), h = Math.abs(cmd.to.y - cmd.from.y);
@@ -4475,6 +4507,13 @@ function schemeRedraw() {
     schemeDrawing = true;
     try { c.setPointerCapture(e.pointerId); } catch(err) {}
     var p = schemePos(e);
+    if (SCHEME.tool === 'line' || SCHEME.tool === 'stripe') {
+      if (schemeCur && schemeCur.tool === SCHEME.tool) schemeCur.pts.push(p);
+      else schemeCur = { tool: SCHEME.tool, color: SCHEME.color, pts: [p], w: SCHEME.tool === 'stripe' ? 18 : 4 };
+      schemeRedraw();
+      e.preventDefault();
+      return;
+    }
     schemeCur = { tool: SCHEME.tool, color: SCHEME.color, pts: [p], from: p, to: p, w: SCHEME.tool === 'pen' ? 5 : 4 };
     schemeRedraw();
     e.preventDefault();
@@ -4489,7 +4528,20 @@ function schemeRedraw() {
   window.addEventListener('pointerup', function() {
     if (!schemeDrawing) return;
     schemeDrawing = false;
-    if (schemeCur) { schemeCmds.push(schemeCur); schemeCur = null; schemeRedraw(); }
+    if (schemeCur) {
+      if (schemeCur.tool === 'line' || schemeCur.tool === 'stripe') return; /* ждёт следующих точек */
+      schemeCmds.push(schemeCur); schemeCur = null; schemeRedraw();
+    }
+  });
+  c.addEventListener('dblclick', function(e) { e.preventDefault(); schemeFinish(); });
+  document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter') return;
+    var pane = document.getElementById('schemePane');
+    if (!pane || pane.style.display === 'none') return;
+    if (CHAT_TAB !== 'scheme') return;
+    var a = document.activeElement;
+    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')) return;
+    schemeFinish();
   });
   schemeRedraw();
 })();
@@ -4500,6 +4552,7 @@ function sendScheme() {
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
   if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
   if (!activePoint) return;
+  schemeFinish();
   if (!schemeCmds.length) { alert('Нарисуйте схему — пока холст пустой'); return; }
   var btn = document.getElementById('schemeSendBtn');
   btn.disabled = true; btn.textContent = 'Отправляем...';
@@ -4522,6 +4575,7 @@ function saveScheme() {
   var u = getUser();
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
   if (!activePoint) return;
+  schemeFinish();
   if (!schemeCmds.length) { alert('Нарисуйте схему — пока холст пустой'); return; }
   if (SCHEME_SAVING) return;
   SCHEME_SAVING = true;
