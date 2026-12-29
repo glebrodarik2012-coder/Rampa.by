@@ -1,3 +1,4 @@
+<!-- rebuild v93: если после скрытия дубля на карте не осталось ничего — честно сообщаем, что нашлась ваша же точка (а не «не нашлось»); дубль определяется вложенностью названий целиком, общие слова («тц») больше не считают местом дублем;
 <!-- rebuild v92: из «Найдено на карте» убирается только точный дубль вашей сохранённой точки («Грин» при сохранённом «ТЦ грин»), похожие места («Братья Гриль» и прочие) остаются на виду;
 <!-- rebuild v91: кнопка закрыть (✕) в шапке окна чата со схемой; проверка дубликата видит частичные названия в обе стороны («гри» → «ТЦ грин»), поиск по карте не фильтруется;
 <!-- rebuild v90: удаление последней схемы теперь вычищает и легаси-поля schemeUrl/schemeBy/schemeAt, иначе схема возвращалась из старого поля;
@@ -404,7 +405,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v92</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v93</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1651,26 +1652,36 @@ function renderNameSug() {
          и ё/і/ў — «Грин» исчезнет рядом с сохранённым «ТЦ грин», а похожие
          места («Братья Гриль» и прочие) остаются на виду. Фильтр работает,
          только когда жёлтая плашка с вашей точкой тоже показана. */
+      let removed = 0;
       if (own.length) {
-        const ownToks = {};
-        own.forEach(function(p) {
-          const pn = normName(p.name || '');
-          if (pn.length >= 3) ownToks[pn] = true;
-          pn.split(' ').forEach(function(w) { if (w.length >= 3) ownToks[w] = true; });
-        });
+        const ownNames = own.map(function(p) { return normName(p.name || ''); })
+                            .filter(function(pn) { return pn.length >= 3; });
         merged = merged.filter(function(it) {
           const nm = normName(sugAddrParts(it).name || '');
           if (!nm) return true;
-          if (ownToks[nm]) return false;
-          const ws = nm.split(' ');
-          for (let k = 0; k < ws.length; k++) {
-            if (ws[k].length >= 3 && ownToks[ws[k]]) return false;
+          for (let k = 0; k < ownNames.length; k++) {
+            const pn = ownNames[k];
+            /* v93: дубль — только если названия вкладываются целиком («Грин» ⊂ «ТЦ грин»).
+               Общие отдельные слова («тц») дублем не считаем — иначе скрывались бы чужие «ТЦ Немига». */
+            if (pn.indexOf(nm) >= 0 || nm.indexOf(pn) >= 0) { removed++; return false; }
           }
           return true;
         });
       }
       NAME_SUG_EXT = merged;
-      if (!merged.length) { showNone(); return; }
+      if (!merged.length) {
+        if (own.length) {
+          /* v93: место всё-таки нашлось — это и есть ваша точка, она скрыта как дубль.
+             «Не нашлось» здесь врать не будет. */
+          sug.innerHTML = baseHtml +
+            '<div class="sugitem" style="cursor:default;background:#eef4fb;color:#2471a3;font-size:12px;">' +
+            'На карте нашлось только то, что и есть ваша точка «' + esc(own[0].name) + '» — как дубль оно скрыто (см. плашку выше). Измените название или выберите точку из плашки.</div>';
+          sug.style.display = 'block';
+        } else {
+          showNone();
+        }
+        return;
+      }
       let h2 = '<div class="sughead">🗺 Найдено на карте:</div>';
       h2 += merged.map(function(it, i) {
         const parts = sugAddrParts(it);
@@ -4349,7 +4360,7 @@ boot();
   }, 500);
 })();
 </script>
-<script>console.log("Свободная рампа — версия v92: дубликат убран из «Найдено на карте», похожие места на месте");</script>
+<script>console.log("Свободная рампа — версия v93: если дубль был единственным совпадением на карте, сообщаем об этом честно вместо «не нашлось»");</script>
 <script>
 /* ═════════ Вкладка «Схема заезда» в чате (v65) ═════════
    Вкладки: 💬 Сообщения | 🗺 Схема заезда. Рисуем на холсте,
