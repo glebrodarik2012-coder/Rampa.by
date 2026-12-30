@@ -1,4 +1,4 @@
-<!-- rebuild v101: Overpass быстрее — зеркала спрашиваются все одновременно (чей ответ первым, тот и в дело, медленное зеркало больше не держит поиск); вместо всей границы города — круг вокруг её центра (радиус 5 км, но не меньше половины диагонали границы — в крупном городе не сузим поиск); ответы Overpass кэшируются — повторный поиск не идёт в сеть; запрос здания и подстановка телефона/часов тоже через зеркала, сбои сети не кэшируются; -->
+<!-- rebuild v102: Overpass быстрее — зеркала спрашиваются все одновременно (чей ответ первым, тот и в дело, медленное зеркало больше не держит поиск); вместо всей границы города — круг вокруг её центра (радиус 5 км, но не меньше половины диагонали границы — в крупном городе не сузим поиск); ответы Overpass кэшируются — повторный поиск не идёт в сеть; запрос здания и подстановка телефона/часов тоже через зеркала, сбои сети не кэшируются; -->
 <!-- rebuild v100: точка — центр здания, а не точка магазина (Overpass is_in+around, кэш зданий); поиск Overpass быстрее: timeout 15→10 с, выборка меньше; плашка «медленно» появляется раньше (8→5 с); -->
 <!-- rebuild v98: поиск по карте ускорен — быстрые Photon и Nominatim спрашиваются сразу, не дожидаясь геокода города, их ответы дорисовываются, когда границы подъедут; границы города прогреваются при открытии формы; пауза после ввода буквы сокращена со 120 до 40 мс; -->
 <!-- rebuild v97: близнецы из разных источников склеиваются ещё и по совпадающему адресу (улица, дом, город), не только по точкам ближе 80 м; у выжившего пункта телефон и часы забираются у скрытого близнеца; <!-- rebuild v96: одинаковые заведения из разных источников склеиваются в один пункт «Найдено на карте» (совпадает название и место ближе ~80 м) — пометка «эта точка уже отмечена на карте» теперь одна на здание, а не на каждый источник; <!-- rebuild v95: зелёная пометка ставится только при совпадении названия и места (не дальше 300 метров) — однофамильцы из других городов больше не получают метку; текст пометки: «эта точка уже отмечена на карте»;
@@ -270,6 +270,51 @@
     border:1px solid #dde3ea; border-radius:8px; background:#e4ecf4;
     animation:schPulse 1.1s ease-in-out infinite; }
   @keyframes schPulse { 0%,100% { background-color:#e4ecf4; } 50% { background-color:#cfdce8; } }
+
+  /* ===== v102: полоса ввода как в Телеграме ===== */
+  .tgbar { display:flex; align-items:flex-end; gap:6px; margin-top:8px; background:#f1f3f6; border-radius:20px; padding:6px; }
+  .tgbtn { width:38px; height:38px; border:none; border-radius:50%; background:transparent; font-size:19px; cursor:pointer; flex:0 0 auto; line-height:1; }
+  .tgbtn:active { background:#dfe4ea; }
+  .tgbtn.rec { background:#c0392b; animation:recpulse 1.1s infinite; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  @keyframes recpulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+  .tgtext { flex:1; min-width:0; }
+  .tgtext textarea { width:100%; max-height:120px; min-height:38px; resize:none; border:none; background:transparent;
+    font:inherit; color:inherit; padding:8px 4px; outline:none; box-sizing:border-box; display:block; }
+  .tgsend { min-width:40px; height:40px; border:none; border-radius:20px; background:#27ae60; color:#fff;
+    font-size:18px; cursor:pointer; display:none; flex:0 0 auto; align-self:flex-end; padding:0 12px; }
+  .tgsend.show { display:block; }
+  .tgbtn.hide { display:none; }
+  /* панель смайлов */
+  #emojiPanel { display:none; position:fixed; z-index:260; background:#fff; border-radius:14px;
+    box-shadow:0 10px 34px rgba(0,0,0,.3); padding:10px; max-width:330px; }
+  #emojiPanel.open { display:block; }
+  #emojiCats { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; font-size:17px; }
+  #emojiCats span { cursor:pointer; padding:3px 6px; border-radius:8px; }
+  #emojiCats span.on { background:#e8f6ef; }
+  #emojiList { display:flex; flex-wrap:wrap; max-height:190px; overflow-y:auto; }
+  #emojiList button { border:none; background:transparent; font-size:20px; width:32px; height:32px; cursor:pointer; border-radius:8px; line-height:1; }
+  #emojiList button:active { background:#e8f6ef; }
+  /* меню скрепки */
+  #clipMenu { display:none; position:fixed; z-index:260; background:#fff; border-radius:14px;
+    box-shadow:0 10px 34px rgba(0,0,0,.3); overflow:hidden; }
+  #clipMenu.open { display:block; }
+  #clipMenu div { padding:11px 18px; cursor:pointer; font-size:14px; white-space:nowrap; }
+  #clipMenu div:active { background:#eef2f6; }
+  /* аватарка на весь экран */
+  #avaBig { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:300;
+    background:rgba(10,12,16,.93); align-items:center; justify-content:center; }
+  #avaBig.open { display:flex; }
+  #avaBig img { max-width:96vw; max-height:92vh; border-radius:12px; box-shadow:0 0 60px rgba(0,0,0,.65); }
+  #avaBig .x { position:absolute; top:12px; right:18px; color:#fff; font-size:30px; cursor:pointer; opacity:.85; z-index:2; }
+  /* запись кружка */
+  #circleRec { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:300;
+    background:rgba(10,12,16,.92); align-items:center; justify-content:center; flex-direction:column; }
+  #circleRec.open { display:flex; }
+  #circlePrev { width:min(72vw,66vh); height:min(72vw,66vh); border-radius:50%; overflow:hidden; background:#000;
+    border:3px solid rgba(255,255,255,.25); }
+  #circlePrev video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+  #circleHint { color:#fff; margin-top:16px; font-size:15px; text-align:center; padding:0 20px; }
+  .circlemsg .vidthumb, .vidthumb.circ { width:210px; height:210px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
 </style>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -410,7 +455,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v101</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v102</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -570,17 +615,18 @@ window.addEventListener('popstate', function() {
     </div>
 </div>
     <div id="attachName"></div>
-    <div id="chatRow">
-      <input id="chatText" placeholder="Сообщение...">
-      <button class="btn btn-cam" onclick="document.getElementById('camInput').click()">📸 Фото</button>
-      <button class="btn btn-vid" onclick="document.getElementById('vidInput').click()">🎬 Видео</button>
-      <button class="btn" id="chatRecBtn" onclick="chatRecToggle()" style="background:#c0392b;color:#fff;font-weight:bold;min-width:150px;padding:10px 14px;">🎙 Записать голос</button>
+    <div id="chatRow" class="tgbar">
+      <button class="tgbtn" id="clipBtn" title="Прикрепить фото, видео или файл">📎</button>
+      <button class="tgbtn tg-emoji" title="Смайлы">😊</button>
+      <div class="tgtext"><textarea id="chatText" placeholder="Сообщение..." rows="1"></textarea></div>
+      <button class="tgbtn" id="chatCircleBtn" title="Видеокружок — удерживайте">🎥</button>
+      <button class="tgbtn" id="chatRecBtn" title="Голосовое — удерживайте">🎙</button>
+      <button class="tgsend" id="sendBtn" onclick="sendChat()" title="Отправить">➤</button>
+      <button class="tgbtn" onclick="closeChat()" title="Закрыть">✕</button>
       <input type="file" id="voiceFile" accept="audio/*" style="display:none" onchange="sendVoiceFile(this.files[0])">
-            <input type="file" id="chatFile" accept="image/*,video/*,audio/*">
-      <input type="file" id="camInput" accept="image/*" capture="environment">
-      <input type="file" id="vidInput" accept="video/*" capture="environment">
-      <button class="btn btn-chat" id="sendBtn" onclick="sendChat()">Отправить</button>
-      <button class="btn" onclick="closeChat()">Закрыть</button>
+      <input type="file" id="chatFile" accept="image/*,video/*,audio/*" style="display:none" onchange="chatPick(this)">
+      <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none" onchange="chatPick(this)">
+      <input type="file" id="vidInput" accept="video/*" capture="environment" style="display:none" onchange="chatPick(this)">
     </div>
   </div>
 </div>
@@ -796,13 +842,18 @@ window.addEventListener('popstate', function() {
     <div id="dmMuteNote" class="mute-note" style="display:none;">
       🔇 Вам запрещено писать в чаты — мут от администратора
     </div>
-    <div id="dmRow">
-      <input id="dmText" placeholder="Сообщение...">
-      <button class="btn" id="dmRecBtn" onclick="dmRecToggle()" style="background:#c0392b;color:#fff;font-weight:bold;min-width:150px;padding:10px 14px;">🎙 Записать голос</button>
-      
+    <div id="dmRow" class="tgbar">
+      <button class="tgbtn" id="dmClipBtn" title="Прикрепить фото, видео или файл">📎</button>
+      <button class="tgbtn tg-emoji" title="Смайлы">😊</button>
+      <div class="tgtext"><textarea id="dmText" placeholder="Сообщение..." rows="1"></textarea></div>
+      <button class="tgbtn" id="dmCircleBtn" title="Видеокружок — удерживайте">🎥</button>
+      <button class="tgbtn" id="dmRecBtn" title="Голосовое — удерживайте">🎙</button>
+      <button class="tgsend" id="dmSendBtn" onclick="sendDmMsg()" title="Отправить">➤</button>
+      <button class="tgbtn" onclick="closeDm()" title="Назад">✕</button>
       <input type="file" id="dmVoice" accept="audio/*" style="display:none" onchange="sendDmVoice(this.files[0])">
-      <button class="btn btn-chat" onclick="sendDmMsg()">Отправить</button>
-      <button class="btn" onclick="closeDm()">Назад</button>
+      <input type="file" id="dmPhoto" accept="image/*" capture="environment" style="display:none" onchange="dmPick(this)">
+      <input type="file" id="dmVideo" accept="video/*" capture="environment" style="display:none" onchange="dmPick(this)">
+      <input type="file" id="dmAnyFile" style="display:none" onchange="dmPick(this)">
     </div>
   </div>
 </div>
@@ -1453,11 +1504,11 @@ var NAME_SUG_SEQ = 0;
 var NAME_SUG_OWN = [];
 var NAME_SUG_EXT = [];
 var NAME_CACHE = {}; /* кэш: один и тот же запрос сервисам карты задаём только раз */
-/* v101: кэш ответов Overpass — повторный поиск «грин» и подобных не идёт
+/* v102: кэш ответов Overpass — повторный поиск «грин» и подобных не идёт
    в сеть вовсе. Неудачные ответы (все зеркала молчали) не кэшируются,
    чтобы разовый сбой сети не помечал запрос как пустой навсегда */
 var OV_CACHE = {};
-/* v101: зеркала Overpass спрашиваются все одновременно — чей ответ пришёл
+/* v102: зеркала Overpass спрашиваются все одновременно — чей ответ пришёл
    первым, тот и в дело. Раньше зеркала перебирались по очереди: одно
    медленное зеркало (не ошибка, а просто медлительность) держало весь
    поиск до таймаута, а ответы остальных ждали напрасно */
@@ -2048,7 +2099,7 @@ function overpassName(q, bb) {
     'nwr' + area + '["name:ru"~"' + fullRx + '",i];' +
     'nwr' + area + '["name:be"~"' + fullRx + '",i];' +
     ');out tags center 12;';
-  /* v101: зеркала гонятся все сразу (см. ovRace), ответ кэшируется */
+  /* v102: зеркала гонятся все сразу (см. ovRace), ответ кэшируется */
   if (OV_CACHE[query] !== undefined) {
     return OV_CACHE[query].then(function(res) { return res ? res.slice() : []; });
   }
@@ -2694,7 +2745,7 @@ function openIdeas() {
 }
 function resetChatInputs() {
   $('chatFile').value=''; $('camInput').value=''; $('vidInput').value='';
-  $('voiceFile').value=''; $('attachName').textContent='';
+  $('voiceFile').value=''; $('attachName').textContent=''; PENDING_CHAT_FILE = null;
 }
 function closeChat() {
   srHide('chatModal');
@@ -2724,6 +2775,7 @@ function renderMsgs(msgs) {
       lastDay = dk;
     }
     let media = '';
+    const isCircle = String(m.fileName||'').indexOf('кружок-') === 0;
     if (m.fileId) {
       const name = String(m.fileName||'');
       const isAudio = /\.(m4a|webm|mp3|ogg|aac|wav)$/i.test(name) || (m.fileMime||'').indexOf('audio')===0;
@@ -2746,7 +2798,7 @@ function renderMsgs(msgs) {
       }
     }
     const jn = jsStr(m.user);
-    html += '<div class="msg" data-idx="'+idx+'">'+
+    html += '<div class="msg'+(isCircle?' circlemsg':'')+'" data-idx="'+idx+'">'+
             '<span class="clickuser" onclick="openUserCard(\''+jn+'\')">'+avChip(m.user, 22)+'</span>'+
             '<span class="who clickuser" onclick="openUserCard(\''+jn+'\')">'+esc(m.user)+':</span>'+
             roleBadge(m.role, true)+' '+
@@ -2890,7 +2942,7 @@ function sendChat() {
   if (btn.disabled) return;
   const u = getUser();
   const text = $('chatText').value.trim();
-  const f = $('camInput').files[0] || $('vidInput').files[0] || $('chatFile').files[0];
+  const f = PENDING_CHAT_FILE;
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
   if (!text && !f) { alert('Напишите сообщение или снимите фото/видео'); return; }
   if (!activePoint) return;
@@ -2898,7 +2950,7 @@ function sendChat() {
 
   btn.disabled = true;
   btn.textContent = 'Отправляем...';
-  function done() { btn.disabled = false; btn.textContent = 'Отправить'; }
+  function done() { btn.disabled = false; btn.textContent = '➤'; tgSendUi('chat'); }
 
   if (f && f.type && f.type.indexOf('image/') === 0) {
     compressImage(f, 1280, function(p) {
@@ -2908,7 +2960,7 @@ function sendChat() {
       uploadFile(new File([blob], p.name, { type: 'image/jpeg' }), null, function(res) {
         $('attachName').textContent = ''; done();
         if (!res.ok) { alert('Ошибка: '+res.error); return; }
-        $('camInput').value=''; $('vidInput').value=''; $('chatFile').value='';
+        PENDING_CHAT_FILE = null;
         pushMsg({ pointId: activePoint, user: u.name, role: u.role, text: text,
                   fileName: p.name, fileId: res.id, fileUrl: res.url, mime: 'image/jpeg' });
       });
@@ -2924,7 +2976,7 @@ function sendChat() {
     uploadFile(f, null, function(res) {
       $('attachName').textContent = ''; done();
       if (!res.ok) { alert('Ошибка: '+res.error); return; }
-      $('vidInput').value=''; $('camInput').value=''; $('chatFile').value='';
+      $('vidInput').value=''; $('camInput').value=''; PENDING_CHAT_FILE = null;
       pushMsg({ pointId: activePoint, user: u.name, role: u.role, text: text,
                 fileName: f.name, fileId: res.id, fileUrl: res.url, mime: f.type });
     });
@@ -3013,9 +3065,13 @@ function updateMyAvatar() {
   if (av) {
     box.innerHTML = '<img src="'+av+'" alt="">';
     box.style.background = '#27ae60';
+    box.onclick = function(ev){ ev.stopPropagation(); openAvaBig(av); };
+    box.title = 'Аватар — нажмите, чтобы открыть на весь экран';
   } else {
     box.textContent = u.name.charAt(0).toUpperCase();
     box.style.background = AV_COLORS[avColorIdx(u.name)];
+    box.onclick = openProfile;
+    box.title = 'Мой профиль: аватар, машина, что возите';
   }
 }
 function openProfile() {
@@ -3029,6 +3085,8 @@ function openProfile() {
   CAR_PHOTO_DATA = me.carPhoto || '';
   $('profAvatar').innerHTML = AVATAR_DATA
     ? '<img src="'+AVATAR_DATA+'" alt="">' : '👤';
+  $('profAvatar').onclick = AVATAR_DATA ? function(){ openAvaBig(AVATAR_DATA); } : null;
+  $('profAvatar').title = AVATAR_DATA ? 'Аватар — нажмите, чтобы открыть на весь экран' : '';
   const cv = $('carPrev');
   if (CAR_PHOTO_DATA) {
     $('carImg').src = CAR_PHOTO_DATA;
@@ -3065,6 +3123,8 @@ function fillUserCard(u) {
   if (av) {
     $('ucAvatar').innerHTML = '<img src="' + av + '" alt="">';
     $('ucAvatar').style.background = '#27ae60';
+    $('ucAvatar').onclick = function(){ openAvaBig(av); };
+    $('ucAvatar').title = 'Аватар — нажмите, чтобы открыть на весь экран';
   } else {
     $('ucAvatar').textContent = nm.charAt(0).toUpperCase() || '?';
     $('ucAvatar').style.background = AV_COLORS[avColorIdx(nm)];
@@ -3676,9 +3736,25 @@ function openDm(peer) {
       const mine = m.from === me;
       let media = '';
       if (m.fileId) {
-        media = '<a class="filelink" href="javascript:void(0)" onclick="playDmAudio('+idx+')">▶ Прослушать</a>';
-        /* голосовые диалога тоже качаем в фон заранее */
-        prefetchAudio(driveId(m.fileUrl));
+        const dname = String(m.fileName||'');
+        const dA = /\.(m4a|webm|mp3|ogg|aac|wav)$/i.test(dname) || (m.fileMime||'').indexOf('audio')===0;
+        const dI = /\.(jpg|jpeg|png|gif|webp)$/i.test(dname) || (m.fileMime||'').indexOf('image')===0;
+        const dV = /\.(mp4|mov|avi|3gp|mkv|webm)$/i.test(dname) && (m.fileMime||'').indexOf('video')===0;
+        if (dA) {
+          media = '<a class="filelink" href="javascript:void(0)" onclick="playDmAudio('+idx+')">▶ Прослушать голосовое</a>';
+          /* голосовые диалога тоже качаем в фон заранее */
+          prefetchAudio(driveId(m.fileUrl));
+        } else if (dI) {
+          media = '<img class="thumbimg" src="'+driveThumb(m.fileUrl)+'" onclick="expandDmPhoto('+idx+')">';
+        } else if (dV) {
+          const cr = dname.indexOf('кружок-')===0;
+          media = '<div class="vidthumb'+(cr?' circ':'')+'" onclick="playDmVideo('+idx+')">'+
+                  '<span class="ic">🎬</span>'+
+                  '<span><span class="t">'+(cr?'Кружок':'Видео')+'</span><br>'+
+                  '<span class="d">нажмите, чтобы посмотреть</span></span></div>';
+        } else {
+          media = '<a class="filelink" href="'+m.fileUrl+'" target="_blank">📎 Файл: открыть</a>';
+        }
       }
       const jn = jsStr(m.from);
       return '<div class="dmrow'+(mine?' mine':'')+'">'+
@@ -5290,5 +5366,352 @@ function schemeDeleteApply(pid, idx) {
 function schemeDel() { if (SCHV.id) schemeDeleteApply(SCHV.id, SCHV.idx); }
 function schemeTabDel() { if (activePoint) schemeDeleteApply(activePoint, SCH_TAB.idx); }
 </script>
+
+<script>
+/* ================= v102: Телеграм-полоса, смайлы, голосовые удержанием, кружки, аватар на весь экран ================= */
+var PENDING_CHAT_FILE = null;
+var LAST_TA = null;
+
+function chatPick(inp) {
+  var f = inp.files && inp.files[0];
+  if (!f) return;
+  PENDING_CHAT_FILE = f;
+  var n = f.name || 'файл';
+  $('attachName').textContent = '📎 ' + n + ' — нажмите ➤, чтобы отправить (можно добавить текст)';
+}
+function dmPick(inp) {
+  var f = inp.files && inp.files[0];
+  inp.value = '';
+  if (f) sendDmVoice(f);
+}
+
+/* Кнопка ➤ и авторост поля — как в Телеграме */
+function tgSendUi(scope) {
+  var ta = document.getElementById(scope === 'chat' ? 'chatText' : 'dmText');
+  if (!ta) return;
+  var send = document.getElementById(scope === 'chat' ? 'sendBtn' : 'dmSendBtn');
+  var mic = document.getElementById(scope === 'chat' ? 'chatRecBtn' : 'dmRecBtn');
+  var circ = document.getElementById(scope === 'chat' ? 'chatCircleBtn' : 'dmCircleBtn');
+  var has = ta.value.trim().length > 0 || (scope === 'chat' && PENDING_CHAT_FILE);
+  if (has && !CHAT_BANNED) {
+    if (send) send.classList.add('show');
+    if (mic) mic.classList.add('hide');
+    if (circ) circ.classList.add('hide');
+  } else {
+    if (send) send.classList.remove('show');
+    if (mic) mic.classList.remove('hide');
+    if (circ) circ.classList.remove('hide');
+  }
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+}
+['chatText','dmText'].forEach(function(id) {
+  var ta = document.getElementById(id);
+  if (!ta) return;
+  var scope = id === 'chatText' ? 'chat' : 'dm';
+  ta.addEventListener('input', function(){ tgSendUi(scope); });
+  ta.addEventListener('focus', function(){ LAST_TA = ta; });
+  ta.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (scope === 'chat') sendChat(); else sendDmMsg();
+    }
+  });
+  tgSendUi(scope);
+});
+
+/* ---------- Смайлы ---------- */
+var EMOJI_SETS = {
+  'Смайлы': ['😀','😁','😂','🤣','😊','😅','😆','😉','😍','😘','😎','🤔','🤨','😐','😴','🤤','😢','😭','😤','😡','🤯','😱','🥳','🤗','🙄','😬','😇','🤝','👍','👎','👌','✌️','👏','🙏','💪','🤙','👋','🤛','🖐','🤞'],
+  'Любовь': ['❤️','🧡','💛','💚','💙','💜','🖤','💕','💖','💘','💝','💞','❤️‍🔥','🥰','💋','🌹','💍'],
+  'Животные': ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐔','🐧','🦅','🦉','🐴','🦄','🐝','🦋','🐢','🐍','🐙','🦀','🐠','🐬','🐳'],
+  'Еда': ['🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍒','🍑','🥭','🍍','🥝','🍅','🥑','🌽','🥕','🍞','🧀','🍔','🍟','🍕','🌭','🥪','🍿','🍩','🍪','🎂','🍰','🍫','🍬','☕','🍺'],
+  'Транспорт': ['🚗','🚕','🚙','🚌','🚎','🏎','🚓','🚑','🚚','🚛','🚜','🛻','🛵','🏍','🚲','🛴','🚂','🚆','✈️','🚁','🚀','🛸','⛵','🚤','🛥','🚢'],
+  'Символы': ['⭐','🌟','✨','⚡','🔥','💥','💯','✅','❌','❗','❓','⚠️','🚫','🔔','🎵','🎶','🎧','🎤','📸','💤','💬','🔒','🔓','⏰','🕐','🏁','🏆','🥇','💰','🛠','🔧']
+};
+var EMOJI_CATS = [['😀','Смайлы'],['❤️','Любовь'],['🐶','Животные'],['🍔','Еда'],['🚗','Транспорт'],['⭐','Символы']];
+
+function emojiRecentAdd(ch) {
+  try {
+    var r = JSON.parse(localStorage.getItem('mq_emoji_recent') || '[]');
+    r = [ch].concat(r.filter(function(x){ return x !== ch; })).slice(0, 24);
+    localStorage.setItem('mq_emoji_recent', JSON.stringify(r));
+  } catch(e) {}
+}
+function insertAtCursor(ta, str) {
+  if (!ta) return;
+  var st = ta.selectionStart || 0, en = ta.selectionEnd || 0;
+  ta.value = ta.value.slice(0, st) + str + ta.value.slice(en);
+  var p = st + str.length;
+  ta.focus();
+  try { ta.setSelectionRange(p, p); } catch(e) {}
+  ta.dispatchEvent(new Event('input'));
+}
+function renderEmojiList(cat) {
+  var list = document.getElementById('emojiList');
+  if (!list) return;
+  var items;
+  if (cat === 'recent') {
+    var r = [];
+    try { r = JSON.parse(localStorage.getItem('mq_emoji_recent') || '[]'); } catch(e) {}
+    items = r.length ? r : EMOJI_SETS['Смайлы'].slice(0, 10);
+  } else {
+    items = EMOJI_SETS[cat] || [];
+  }
+  list.innerHTML = items.map(function(ch) {
+    return '<button onclick="emojiUse(\'' + ch + '\')">' + ch + '</button>';
+  }).join('');
+}
+function emojiUse(ch) {
+  var ta = LAST_TA || document.getElementById('chatText');
+  insertAtCursor(ta, ch);
+  emojiRecentAdd(ch);
+}
+function buildEmoji() {
+  var cats = document.getElementById('emojiCats');
+  if (!cats || cats.dataset.done) return;
+  cats.innerHTML = '<span data-cat="recent" class="on">🕘</span>' +
+    EMOJI_CATS.map(function(c) { return '<span data-cat="' + c[1] + '">' + c[0] + '</span>'; }).join('');
+  cats.querySelectorAll('span').forEach(function(s) {
+    s.onclick = function() {
+      cats.querySelectorAll('span').forEach(function(x) { x.classList.remove('on'); });
+      s.classList.add('on');
+      renderEmojiList(s.dataset.cat);
+    };
+  });
+  cats.dataset.done = '1';
+}
+function toggleEmoji(anchor) {
+  var p = document.getElementById('emojiPanel');
+  var m = document.getElementById('clipMenu');
+  m.classList.remove('open');
+  if (p.classList.contains('open')) { p.classList.remove('open'); return; }
+  buildEmoji();
+  renderEmojiList('recent');
+  p.classList.add('open');
+  var r = anchor.getBoundingClientRect();
+  p.style.left = Math.max(8, Math.min(window.innerWidth - 340, r.left - 140)) + 'px';
+  p.style.top = Math.max(8, r.top - p.offsetHeight - 8) + 'px';
+}
+document.querySelectorAll('.tg-emoji').forEach(function(b) {
+  b.addEventListener('click', function(ev) { ev.stopPropagation(); toggleEmoji(b); });
+});
+
+/* ---------- Меню скрепки ---------- */
+var CLIP_FOR = 'chat';
+function openClip(scope, anchor) {
+  CLIP_FOR = scope;
+  var m = document.getElementById('clipMenu');
+  var p = document.getElementById('emojiPanel');
+  p.classList.remove('open');
+  if (m.classList.contains('open')) { m.classList.remove('open'); return; }
+  m.innerHTML = '<div onclick="clipItem(\'photo\')">📷 Фото</div>' +
+                '<div onclick="clipItem(\'video\')">🎬 Видео</div>' +
+                '<div onclick="clipItem(\'file\')">📄 Файл</div>';
+  m.classList.add('open');
+  var r = anchor.getBoundingClientRect();
+  m.style.left = r.left + 'px';
+  m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px';
+}
+function clipItem(kind) {
+  var id;
+  if (CLIP_FOR === 'chat') id = kind === 'photo' ? 'camInput' : kind === 'video' ? 'vidInput' : 'chatFile';
+  else id = kind === 'photo' ? 'dmPhoto' : kind === 'video' ? 'dmVideo' : 'dmAnyFile';
+  document.getElementById('clipMenu').classList.remove('open');
+  var el = document.getElementById(id);
+  if (el) el.click();
+}
+function bindTap(id, fn) {
+  var b = document.getElementById(id);
+  if (b) b.addEventListener('click', function(ev) { ev.stopPropagation(); fn(ev); });
+}
+bindTap('clipBtn', function() { openClip('chat', document.getElementById('clipBtn')); });
+bindTap('dmClipBtn', function() { openClip('dm', document.getElementById('dmClipBtn')); });
+document.addEventListener('click', function(e) {
+  var p = document.getElementById('emojiPanel');
+  var m = document.getElementById('clipMenu');
+  if (p && p.classList.contains('open') && !p.contains(e.target) && !e.target.classList.contains('tg-emoji')) p.classList.remove('open');
+  if (m && m.classList.contains('open') && !m.contains(e.target) && e.target.id !== 'clipBtn' && e.target.id !== 'dmClipBtn') m.classList.remove('open');
+});
+
+/* ---------- Голосовое удержанием ---------- */
+var HOLD_REC = null, HOLD_REF = null;
+function holdRecStart(scope) {
+  if (HOLD_REC) return;
+  if (!window.MediaRecorder) {
+    /* старые айфоны и старые браузеры — родное окно записи */
+    if (scope === 'chat') document.getElementById('voiceFile').click();
+    else document.getElementById('dmVoice').click();
+    return;
+  }
+  var u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+  if (scope === 'chat' && !activePoint) return;
+  if (scope === 'dm' && !activePeer) return;
+  HOLD_REC = scope;
+  var btn = document.getElementById(scope === 'chat' ? 'chatRecBtn' : 'dmRecBtn');
+  btn.classList.add('rec');
+  micRecorder(function(file) {
+    HOLD_REC = null; HOLD_REF = null; btn.classList.remove('rec');
+    if (scope === 'chat') sendVoiceFile(file); else sendDmVoice(file);
+  }, function(t) {
+    if (t === '🎙') { btn.classList.remove('rec'); HOLD_REC = null; HOLD_REF = null; }
+  }, function(r) { HOLD_REF = r; });
+}
+function holdRecEnd() {
+  if (HOLD_REF && HOLD_REF.state === 'recording') { try { HOLD_REF.stop(); } catch(e) {} }
+  HOLD_REF = null;
+}
+function bindHold(id, scope) {
+  var b = document.getElementById(id);
+  if (!b) return;
+  b.addEventListener('pointerdown', function(e) { e.preventDefault(); holdRecStart(scope); });
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev) {
+    b.addEventListener(ev, function() { holdRecEnd(); });
+  });
+  b.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+}
+bindHold('chatRecBtn', 'chat');
+bindHold('dmRecBtn', 'dm');
+
+/* ---------- Видеокружки ---------- */
+var CIRC_REC = null, CIRC_STREAM = null, CIRC_SCOPE = 'chat', CIRC_TIMER = null;
+function circleStart(scope) {
+  if (CIRC_REC) return;
+  var u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+  if (scope === 'chat' && !activePoint) return;
+  if (scope === 'dm' && !activePeer) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    /* старые айфоны — родная камера вместо кружка */
+    if (scope === 'chat') document.getElementById('vidInput').click();
+    else document.getElementById('dmVideo').click();
+    return;
+  }
+  CIRC_SCOPE = scope;
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } }, audio: true })
+  .then(function(stream) {
+    CIRC_STREAM = stream;
+    var ov = document.getElementById('circleRec');
+    var pv = document.getElementById('circlePrev');
+    pv.innerHTML = '';
+    var vid = document.createElement('video');
+    vid.muted = true; vid.autoplay = true; vid.playsInline = true;
+    vid.srcObject = stream;
+    pv.appendChild(vid);
+    ov.classList.add('open');
+    document.getElementById('circleHint').textContent = '🔴 Запись кружка — отпустите кнопку 🎥, чтобы отправить';
+    var rec;
+    try { rec = new MediaRecorder(stream, { mimeType: 'video/webm' }); }
+    catch(e) {
+      try { rec = new MediaRecorder(stream); }
+      catch(e2) { circleAbort(); alert('Запись видео не поддерживается на этом устройстве'); return; }
+    }
+    CIRC_REC = rec;
+    var chunks = [];
+    rec.ondataavailable = function(e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function() {
+      stream.getTracks().forEach(function(t) { t.stop(); });
+      CIRC_STREAM = null;
+      clearInterval(CIRC_TIMER); CIRC_TIMER = null;
+      ov.classList.remove('open'); pv.innerHTML = '';
+      var r = CIRC_REC; CIRC_REC = null;
+      if (!r || r._silent) return;
+      var secs = Math.round((nowMs() - r._t0) / 1000);
+      if (secs < 1) { alert('Кружок слишком короткий'); return; }
+      var blob = new Blob(chunks, { type: r.mimeType || 'video/webm' });
+      var file = new File([blob], 'кружок-' + fmtDT(nowMs()).replace(/[.: ]/g, '-') + '.webm', { type: blob.type || 'video/webm' });
+      if (CIRC_SCOPE === 'chat') sendVoiceFile(file); else sendDmVoice(file);
+    };
+    rec._t0 = nowMs();
+    rec.start();
+    CIRC_TIMER = setInterval(function() {
+      var left = 60 - Math.round((nowMs() - rec._t0) / 1000);
+      document.getElementById('circleHint').textContent = left <= 0
+        ? 'Отправляем кружок...'
+        : '🔴 Запись кружка — отпустите кнопку 🎥 (' + left + ' сек)';
+      if (left <= 0) rec.stop();
+    }, 1000);
+  }).catch(function() {
+    alert('Камера недоступна: разрешите доступ (значок замка в адресной строке)');
+  });
+}
+function circleEnd() {
+  if (CIRC_REC && CIRC_REC.state === 'recording') { try { CIRC_REC.stop(); } catch(e) {} }
+}
+function circleAbort() {
+  if (CIRC_STREAM) { CIRC_STREAM.getTracks().forEach(function(t){ t.stop(); }); CIRC_STREAM = null; }
+  clearInterval(CIRC_TIMER); CIRC_TIMER = null;
+  CIRC_REC = null;
+  var ov = document.getElementById('circleRec');
+  if (ov) ov.classList.remove('open');
+  var pv = document.getElementById('circlePrev');
+  if (pv) pv.innerHTML = '';
+}
+function bindCircle(id, scope) {
+  var b = document.getElementById(id);
+  if (!b) return;
+  b.addEventListener('pointerdown', function(e) { e.preventDefault(); circleStart(scope); });
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev) {
+    b.addEventListener(ev, function() { circleEnd(); });
+  });
+  b.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+}
+bindCircle('chatCircleBtn', 'chat');
+bindCircle('dmCircleBtn', 'dm');
+
+/* ---------- Аватарка на весь экран ---------- */
+function openAvaBig(url) {
+  var o = document.getElementById('avaBig');
+  if (!o || !url) return;
+  document.getElementById('avaImg').src = url;
+  o.classList.add('open');
+}
+function closeAvaBig() {
+  var o = document.getElementById('avaBig');
+  if (!o) return;
+  o.classList.remove('open');
+  document.getElementById('avaImg').src = '';
+}
+(function() {
+  var o = document.getElementById('avaBig');
+  if (!o) return;
+  o.addEventListener('click', function(e) { if (e.target.id !== 'avaImg') closeAvaBig(); });
+  var startY = null;
+  o.addEventListener('touchstart', function(e) {
+    if (e.touches.length === 1) startY = e.touches[0].clientY;
+  }, { passive: true });
+  o.addEventListener('touchmove', function(e) {
+    if (startY !== null && e.touches[0].clientY - startY > 70) { closeAvaBig(); startY = null; }
+  }, { passive: true });
+})();
+
+/* ---------- Кружки и медиа в диалогах ---------- */
+function playDmVideo(idx) {
+  const m = DM_LAST[idx];
+  if (!m) return;
+  const box = document.querySelector('#dmMsgs .msg[data-idx="' + idx + '"] .vidthumb');
+  if (!box) return;
+  const v = document.createElement('video');
+  v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
+  v.src = driveVideo(m.fileUrl);
+  box.replaceWith(v);
+  v.play().catch(function(){});
+}
+function expandDmPhoto(idx) {
+  const m = DM_LAST[idx];
+  if (!m) return;
+  const img = document.querySelector('#dmMsgs .msg[data-idx="' + idx + '"] .thumbimg');
+  if (!img) return;
+  window.open(m.fileUrl, '_blank');
+}
+</script>
+
+<div id="emojiPanel"><div id="emojiCats"></div><div id="emojiList"></div></div>
+<div id="clipMenu"></div>
+<div id="avaBig"><span class="x" onclick="closeAvaBig()">✕</span><img id="avaImg" src="" alt=""></div>
+<div id="circleRec"><div id="circlePrev"></div><div id="circleHint"></div></div>
 </body>
 </html>
