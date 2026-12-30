@@ -1,4 +1,4 @@
-<!-- rebuild v99: точка — центр здания, а не точка магазина (Overpass is_in+around, кэш зданий); поиск Overpass быстрее: timeout 15→10 с, выборка меньше; плашка «медленно» появляется раньше (8→5 с); -->
+<!-- rebuild v100: точка — центр здания, а не точка магазина (Overpass is_in+around, кэш зданий); поиск Overpass быстрее: timeout 15→10 с, выборка меньше; плашка «медленно» появляется раньше (8→5 с); -->
 <!-- rebuild v98: поиск по карте ускорен — быстрые Photon и Nominatim спрашиваются сразу, не дожидаясь геокода города, их ответы дорисовываются, когда границы подъедут; границы города прогреваются при открытии формы; пауза после ввода буквы сокращена со 120 до 40 мс; -->
 <!-- rebuild v97: близнецы из разных источников склеиваются ещё и по совпадающему адресу (улица, дом, город), не только по точкам ближе 80 м; у выжившего пункта телефон и часы забираются у скрытого близнеца; <!-- rebuild v96: одинаковые заведения из разных источников склеиваются в один пункт «Найдено на карте» (совпадает название и место ближе ~80 м) — пометка «эта точка уже отмечена на карте» теперь одна на здание, а не на каждый источник; <!-- rebuild v95: зелёная пометка ставится только при совпадении названия и места (не дальше 300 метров) — однофамильцы из других городов больше не получают метку; текст пометки: «эта точка уже отмечена на карте»;
 <!-- rebuild v94: дубли из «Найдено на карте» больше не скрываются — помечаются зелёной меткой и остаются в списке; синяя плашка про скрытый дубль убрана; «не нашлось» появляется только когда поиск реально ничего не вернул;
@@ -409,7 +409,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v99</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v100</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1727,7 +1727,7 @@ function renderNameSug() {
       /* три источника работают параллельно, показываем то, что пришло,
          не дожидаясь остальных: Photon и Nominatim отвечают за секунду,
          Overpass может думать до 25 секунд (v77) */
-      let pending = 3, shown = false, cityBB = null, bbGot = false, drawStash = false;
+      let pending = 3, shown = false, cityBB = null, bbGot = false;
       const parts = { ov: null, nom: null, ph: null };
       const failed = { ov: false, nom: false, ph: false };
       function mergedAll() {
@@ -1740,7 +1740,9 @@ function renderNameSug() {
         const m = mergedAll();
         if (m.length) {
           shown = true;
-          NAME_CACHE[ck] = m;
+          /* v100: в кэш — только отфильтрованный по городу итог, иначе
+             быстрый ответ без границ запомнится с чужими городами */
+          if (bbGot) NAME_CACHE[ck] = m;
           renderExt(m);
         } else if (pending === 0) {
           done = true; clearTimeout(t);
@@ -1754,9 +1756,9 @@ function renderNameSug() {
         if (isFail) failed[part] = true;
         pending -= 1;
         if (myId !== NAME_SUG_SEQ) { done = true; clearTimeout(t); return; }
-        /* город ещё геокодится (границы впервые) — ответ уже ждёт,
-           дорисуем, как только границы подъедут (v98) */
-        if (!bbGot) { drawStash = true; return; }
+        /* v100: быстрые ответы рисуем сразу — раньше они ждали геокода
+           города и могли простаивать всё время, пока Nominatim считает
+           границы; фильтр по городу применится, когда границы догонят */
         drawNow();
       }
       /* границы города нужны Overpass'у и фильтру по городу; быстрые
@@ -1765,12 +1767,12 @@ function renderNameSug() {
       const bbP = Promise.resolve().then(function() { return cityBbox(cc); }).then(function(bb) {
         if (myId !== NAME_SUG_SEQ) return null;
         cityBB = bb; bbGot = true;
-        if (drawStash) drawNow();
+        drawNow();
         return { bb: bb };
       }).catch(function() {
         if (myId !== NAME_SUG_SEQ) return null;
         cityBB = null; bbGot = true;
-        if (drawStash) drawNow();
+        drawNow();
         return { bb: null };
       });
       Promise.resolve().then(function() { return photonSearch(q, ql, null); })
@@ -1828,7 +1830,7 @@ function pickMapSug(i) {
     $('geoHint').textContent = ' — место найдено на карте: ' + (it.display_name || parts.name);
     lookupPlaceInfo(lat, lng, parts.name);
   }
-  /* v99: точка — центр здания, в котором стоит заведение */
+  /* v100: точка — центр здания, в котором стоит заведение */
   const bi = { name: parts.name, lat: 0, lng: 0, got: false };
   PENDING_BUILDING = bi;
   buildingCenter(lat, lng, function(b) {
@@ -2166,7 +2168,7 @@ function lookupPlaceInfo(lat, lng, name) {
     })
     .catch(function() { /* не нашли — поля остаются пустыми */ });
 }
-/* v99: точка — центр здания, в котором стоит заведение, а не точка самого
+/* v100: точка — центр здания, в котором стоит заведение, а не точка самого
    магазина: в OSM точка магазина бывает нанесена на парковке или у входа,
    а водителю нужно само здание. Спрашиваем у Overpass здание, внутри
    которого лежит заведение (is_in), с запасом вокруг (around:60); из
@@ -2209,7 +2211,7 @@ function showPickedOnMap(lat, lng, name, sub) {
   if (!$('mapwrap').classList.contains('fullscreen')) toggleMap();
   setTimeout(function() {
     if (!map || !markersLayer) return;
-    /* v99: если центр здания уже пришёл — маркер сразу на здании */
+    /* v100: если центр здания уже пришёл — маркер сразу на здании */
     let useLat = lat, useLng = lng;
     if (PENDING_BUILDING && PENDING_BUILDING.name === name && PENDING_BUILDING.got) {
       useLat = PENDING_BUILDING.lat; useLng = PENDING_BUILDING.lng;
