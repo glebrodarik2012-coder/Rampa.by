@@ -1,3 +1,4 @@
+<!-- rebuild v106: смайлы, скрепка, запись видео и просмотр аватарки подняты над окнами (были под чатом из-за низкого z-index) -->
 <!-- rebuild v105: видеокружки заменены на обычные видео (прямоугольный плеер и превью записи); панель смайлов и меню скрепки открываются внутри окна чата, не вылезая за его края; профиль: подписи-строки и ровные кнопки в отдельном ряду; кнопки не наезжают на строку ввода; -->
 <!-- rebuild v102: Overpass быстрее — зеркала спрашиваются все одновременно (чей ответ первым, тот и в дело, медленное зеркало больше не держит поиск); вместо всей границы города — круг вокруг её центра (радиус 5 км, но не меньше половины диагонали границы — в крупном городе не сузим поиск); ответы Overpass кэшируются — повторный поиск не идёт в сеть; запрос здания и подстановка телефона/часов тоже через зеркала, сбои сети не кэшируются; -->
 <!-- rebuild v100: точка — центр здания, а не точка магазина (Overpass is_in+around, кэш зданий); поиск Overpass быстрее: timeout 15→10 с, выборка меньше; плашка «медленно» появляется раньше (8→5 с); -->
@@ -303,7 +304,7 @@
   .tgsend.show { display:block; }
   .tgbtn.hide { display:none; }
   /* панель смайлов */
-  #emojiPanel { display:none; position:fixed; z-index:260; background:#fff; border-radius:14px;
+  #emojiPanel { display:none; position:fixed; z-index:10160; background:#fff; border-radius:14px;
     box-shadow:0 10px 34px rgba(0,0,0,.3); padding:10px; max-width:330px; }
   #emojiPanel.open { display:block; }
   #emojiCats { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px; font-size:17px; }
@@ -313,19 +314,19 @@
   #emojiList button { border:none; background:transparent; font-size:20px; width:32px; height:32px; cursor:pointer; border-radius:8px; line-height:1; }
   #emojiList button:active { background:#e8f6ef; }
   /* меню скрепки */
-  #clipMenu { display:none; position:fixed; z-index:260; background:#fff; border-radius:14px;
+  #clipMenu { display:none; position:fixed; z-index:10160; background:#fff; border-radius:14px;
     box-shadow:0 10px 34px rgba(0,0,0,.3); overflow:hidden; }
   #clipMenu.open { display:block; }
   #clipMenu div { padding:11px 18px; cursor:pointer; font-size:14px; white-space:nowrap; }
   #clipMenu div:active { background:#eef2f6; }
   /* аватарка на весь экран */
-  #avaBig { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:300;
+  #avaBig { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:10160;
     background:rgba(10,12,16,.93); align-items:center; justify-content:center; }
   #avaBig.open { display:flex; }
   #avaBig img { max-width:96vw; max-height:92vh; border-radius:12px; box-shadow:0 0 60px rgba(0,0,0,.65); }
   #avaBig .x { position:absolute; top:12px; right:18px; color:#fff; font-size:30px; cursor:pointer; opacity:.85; z-index:2; }
   /* запись кружка */
-  #circleRec { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:300;
+  #circleRec { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:10160;
     background:rgba(10,12,16,.92); align-items:center; justify-content:center; flex-direction:column; }
   #circleRec.open { display:flex; }
   #circlePrev { width:min(88vw,460px); height:min(58vh,460px); border-radius:14px; overflow:hidden; background:#000;
@@ -474,7 +475,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v105</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v106</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
