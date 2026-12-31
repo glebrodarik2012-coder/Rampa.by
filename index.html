@@ -1,3 +1,5 @@
+<!-- rebuild v118: пустышка-предохранитель заменён на резервное чтение файла (iPhone отдаёт пустой FileReader);
+фото аватара в просмотре открывается крупно (растягивается на ширину экрана); новые аватары сохраняются в 256px
 <!-- rebuild v117: ряд ввода — всегда одна строка на любом экране (камера не падает вниз); при старте сайт сам проверяет приёмник: если код GS-v2 не установлен — сразу подсказка; ошибки отправки теперь показывают полный ответ приёмника, чтобы диагноз был точным -->
 <!-- rebuild v114: 4 кнопки в один ряд (📎 и 😊 слева, 🎙 и 🎥 справа, крестик закрытия убран из ряда — он в шапке); экран видео заливает весь дисплей без чёрных просветов сверху -->
 <!-- rebuild v113: убраны белые уголки кадра на экране камеры — чистый кадр без рамки -->
@@ -341,7 +343,7 @@
   #avaBig { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:10160;
     background:rgba(10,12,16,.93); align-items:center; justify-content:center; }
   #avaBig.open { display:flex; }
-  #avaBig img { max-width:96vw; max-height:92vh; border-radius:12px; box-shadow:0 0 60px rgba(0,0,0,.65); }
+  #avaBig img { max-width:96vw; max-height:92vh; width:min(96vw,560px); height:auto; border-radius:12px; box-shadow:0 0 60px rgba(0,0,0,.65); }
   #avaBig .x { position:absolute; top:12px; right:18px; color:#fff; font-size:30px; cursor:pointer; opacity:.85; z-index:2; }
   /* v110: экран камеры как на айфоне — таймер 00:00:00, белые уголки кадра, красная кнопка с белым ободком */
   #circleRec { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:10180;
@@ -543,7 +545,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v117</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v118</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1106,13 +1108,53 @@ function sendChunked(b64, file, cb, onProgress) {
   }
   next();
 }
-function uploadFile(file, onProgress, cb) {
-  const fr = new FileReader();
+function fmtSize(n) {
+  n = n || 0;
+  return n > 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : Math.ceil(n / 1024) + ' КБ';
+}
+function bytesToB64(bytes) {
+  let s = '';
+  const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + CH, bytes.length)));
+  }
+  return btoa(s);
+}
+/* v118: резервное чтение файла — iPhone в Telegram иногда отдаёт пустой FileReader.
+   Качаем файл по blob-ссылке и кодируем в base64 сами */
+function fileB64Fallback(file, cb) {
+  let url = '';
+  try { url = URL.createObjectURL(file); } catch (e) {}
+  const done = function(b64, err) { if (url) URL.revokeObjectURL(url); cb(b64, err); };
+  if (!url) { done(null, 'телефон не отдал содержимое файла — откройте его в галерее и выберите заново'); return; }
+  fetch(url).then(function(r){ return r.arrayBuffer(); })
+    .then(function(buf) {
+      const bytes = new Uint8Array(buf);
+      if (!bytes.length) { done(null, 'телефон не отдал содержимое файла (' + fmtSize(file.size) + ') — откройте его в галерее и выберите заново'); return; }
+      try { done(bytesToB64(bytes), null); } catch (e) { done(null, 'не удалось закодировать файл: ' + String(e)); }
+    })
+    .catch(function() { done(null, 'телефон не отдал содержимое файла — откройте его в галерее и выберите заново'); });
+}
+function fileToB64(file, cb) {
+  let fr;
+  try { fr = new FileReader(); } catch (e) { fileB64Fallback(file, cb); return; }
   fr.onload = function(e) {
-    const b64 = String(e.target.result).split(',')[1];
-    if (!b64 || b64.length < 64) { cb({ ok: false, error: 'файл не считался: размер ' + (file.size || 0) + ' байт — телефон отдал пустышку. Откройте файл в галерее и выберите заново' }); return; }
+    const s = String(e.target.result || '');
+    const i = s.indexOf(',');
+    const b64 = i >= 0 ? s.slice(i + 1) : '';
+    if (b64.length >= 64) { cb(b64, null); return; }
+    fileB64Fallback(file, cb);
+  };
+  fr.onerror = function() { fileB64Fallback(file, cb); };
+  try { fr.readAsDataURL(file); } catch (e) { fileB64Fallback(file, cb); }
+}
+function uploadFile(file, onProgress, cb) {
+  if ((file.size || 0) < 64) { cb({ ok: false, error: 'файл пустой (' + (file.size || 0) + ' байт) — телефон отдал пустышку. Откройте файл в галерее и выберите заново' }); return; }
+  if (onProgress) onProgress('Отправляем файл (' + fmtSize(file.size) + ')...');
+  fileToB64(file, function(b64, err) {
+    if (err) { cb({ ok: false, error: err }); return; }
+    if (!b64 || b64.length < 64) { cb({ ok: false, error: 'телефон не отдал содержимое файла — откройте его в галерее и выберите заново' }); return; }
     if (b64.length > CHUNK_CHARS) { sendChunked(b64, file, cb, onProgress); return; }
-    if (onProgress) onProgress('Отправляем файл (' + (file.size > 1048576 ? (file.size / 1048576).toFixed(1) + ' МБ' : Math.ceil((file.size || 0) / 1024) + ' КБ') + ')...');
     const fd = new FormData();
     fd.append('fileBase64', b64);
     fd.append('fileSize', String(file.size || 0));
@@ -1122,9 +1164,7 @@ function uploadFile(file, onProgress, cb) {
       .then(function(r){ return r.json(); })
       .then(function(res){ cb(res.ok ? res : { ok: false, error: (res && res.error ? String(res.error) : 'ответ приёмника: ' + JSON.stringify(res)) }); })
       .catch(function(err){ cb({ ok: false, error: String(err) + ' — сеть не дошла до приёмника' }); });
-  };
-  fr.onerror = function() { cb({ ok: false, error: 'файл не удалось прочитать — выберите его заново' }); };
-  fr.readAsDataURL(file);
+  });
 }
 function ptHintSet(text) {
   const el = document.getElementById('pttHint');
@@ -3393,7 +3433,7 @@ function openDmFromCard() {
 function pickAvatar(input) {
   const f = input.files && input.files[0];
   if (!f) return;
-  compressImage(f, 128, function(p) {
+  compressImage(f, 256, function(p) {
     AVATAR_DATA = 'data:image/jpeg;base64,' + p.data;
     $('profAvatar').innerHTML = '<img src="'+AVATAR_DATA+'" alt="">';
   });
