@@ -1,3 +1,4 @@
+<!-- rebuild v111: зум — селектор как на айфоне снизу (1×/2×/3×), плашка «1,0×» убрана; порог кусочков снижен вчетверо, в скрепке виден прогресс — большие файлы больше не падают «Не удалось расшифровать строку» -->
 <!-- rebuild v110: видео уходит кусочками (и на приёмник, и из приёмника в браузер) — больше не падает «Не удалось расшифровать строку»; экран камеры: честный кадр без обрезки, зум щипком и кнопками +/−, качество HD/SD, аккуратные кнопки с подсказками; лимит видео 20 МБ -->
 <!-- rebuild v107: запись видео на весь экран с кнопками стоп/переворот/отмена и предпросмотром; переворот камеры одной кнопкой без обрыва записи; удаление сообщений (свои — у всех, админы — любые); файл записи теперь называется «видео-» -->
 <!-- rebuild v106: смайлы, скрепка, запись видео и просмотр аватарки подняты над окнами (были под чатом из-за низкого z-index) -->
@@ -372,15 +373,15 @@
     font-size:16px; font-weight:bold; }
   #circSendRow .circNo { background:rgba(255,255,255,.22); color:#fff; border-radius:24px;
     padding:12px 24px; font-size:16px; }
-  /* v110: зум и подсказка на экране камеры */
-  #circZoomBox { position:absolute; right:14px; bottom:170px; z-index:3; display:flex;
-    flex-direction:column; align-items:center; gap:6px; }
-  #circZoomBox button { width:46px; height:46px; border-radius:50%; border:none; cursor:pointer;
-    background:rgba(255,255,255,.16); color:#fff; font-size:22px; }
-  #circZoomBox button:active { background:rgba(255,255,255,.34); }
-  #circZoomVal { color:#fff; font-size:12px; font-weight:bold; background:rgba(0,0,0,.45);
-    border-radius:10px; padding:2px 8px; font-variant-numeric:tabular-nums; }
-  #circHint { position:absolute; bottom:132px; left:0; right:0; text-align:center; color:#fff;
+  /* v111: зум — селектор как на айфоне, снизу над красной кнопкой */
+  #circZoomPill { position:absolute; bottom:150px; left:50%; transform:translateX(-50%);
+    z-index:3; display:flex; gap:6px; background:rgba(20,20,20,.35); border-radius:22px;
+    padding:5px; }
+  #circZoomPill button { width:52px; height:36px; border-radius:18px; border:none; cursor:pointer;
+    background:transparent; color:#fff; font-size:14px; font-weight:bold;
+    font-variant-numeric:tabular-nums; user-select:none; -webkit-user-select:none; }
+  #circZoomPill button.on { background:#fff; color:#111; }
+  #circHint { position:absolute; bottom:206px; left:0; right:0; text-align:center; color:#fff;
     font-size:13px; text-shadow:0 1px 4px rgba(0,0,0,.85); z-index:3; opacity:.92; }
   #circTopTime.rec::before { content:'● '; color:#ff3b30; animation:blink 1.1s infinite; }
   #circBottom button { border:none; cursor:pointer; }
@@ -537,7 +538,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v110</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v111</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1063,7 +1064,7 @@ function initDB() {
 /* ---------- Загрузка файлов через приёмник ----------
    v109: большие файлы (видео) уходят кусочками — приёмник собирает их в целый файл.
    Мелкие (фото, голосовые) идут одним куском, как раньше. */
-var CHUNK_CHARS = 1200000; /* кусок base64: примерно 900 КБ данных */
+var CHUNK_CHARS = 300000; /* кусок base64: примерно 225 КБ данных — меньше лимита трубы приёмника */
 function sendChunked(b64, file, cb, onProgress) {
   const parts = Math.ceil(b64.length / CHUNK_CHARS);
   const upId = 'c' + nowMs().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
@@ -3179,7 +3180,7 @@ function sendChat() {
   } else if (f) {
     $('chatText').value = '';
     $('attachName').textContent = 'Отправляем файл...';
-    uploadFile(f, null, function(res) {
+    uploadFile(f, function(t) { $('attachName').textContent = t; }, function(res) {
       $('attachName').textContent = ''; done();
       if (!res.ok) { alert('Ошибка: '+res.error); return; }
       $('chatFile').value='';
@@ -5839,12 +5840,20 @@ function applyZoom() {
   const v = document.querySelector('#circlePrev video.live');
   if (v) v.style.transform = ((CIRC_FACING === 'user') ? 'scaleX(-1) ' : '') +
     (CIRC_ZOOM > 1 ? 'scale(' + CIRC_ZOOM + ')' : '');
-  const zv = document.getElementById('circZoomVal');
-  if (zv) zv.textContent = CIRC_ZOOM.toFixed(1).replace('.', ',') + '×';
+  const pill = document.getElementById('circZoomPill');
+  if (pill) {
+    const steps = [1, 2, 3];
+    let best = steps[0];
+    steps.forEach(function(s) { if (Math.abs(CIRC_ZOOM - s) < Math.abs(best - s)) best = s; });
+    const kids = pill.querySelectorAll('button');
+    steps.forEach(function(s, i) {
+      if (kids[i]) kids[i].classList.toggle('on', Math.round(CIRC_ZOOM) === s);
+    });
+  }
 }
 function applyMirror() { applyZoom(); }
-function circZoom(dir) {
-  CIRC_ZOOM = Math.min(4, Math.max(1, CIRC_ZOOM + dir * 0.5));
+function circSetZoom(z) {
+  CIRC_ZOOM = Math.min(4, Math.max(1, z));
   applyZoom();
 }
 function circConstraints(facing, withAudio) {
@@ -5879,8 +5888,8 @@ function circUiRec(show) {
   const hint = document.getElementById('circHint');
   if (hint) { hint.style.display = show ? 'block' : 'none';
               hint.textContent = 'Нажмите кнопку — начнётся запись'; }
-  const zb = document.getElementById('circZoomBox');
-  if (zb) zb.style.display = show ? 'flex' : 'none';
+  const zp = document.getElementById('circZoomPill');
+  if (zp) zp.style.display = show ? 'flex' : 'none';
 }
 function circleStart(scope) {
   if (CIRC_STATE !== 'idle') return;
@@ -6151,7 +6160,7 @@ function expandDmPhoto(idx) {
 <div id="clipMenu"></div>
 <div id="avaBig"><span class="x" onclick="closeAvaBig()">✕</span><img id="avaImg" src="" alt=""></div>
 <div id="voiceRecOv"><span class="vdot"></span><span id="vRecTime">00:00</span><span class="vtxt">Запись голосового... отпустите кнопку 🎤</span></div>
-<div id="circleRec"><div id="circTop"><span id="circTopX" onclick="circAbort()">✕</span><span id="circTopTime">00:00:00</span><span id="circTopHd" onclick="circToggleHd()" title="Нажмите — качество записи HD/SD">HD · 30</span></div><div id="circlePrev"></div><div id="circCorners"><i></i><i></i><i></i><i></i></div><div id="circZoomBox"><button onclick="circZoom(1)" title="Приблизить">+</button><div id="circZoomVal">1,0×</div><button onclick="circZoom(-1)" title="Отдалить">−</button></div><div id="circHint">Нажмите кнопку — начнётся запись</div><div id="circBottom"><span></span><button id="circRecBtn" onclick="circToggleRec()" title="Начать запись"></button><button id="circFlipBtn2" onclick="circFlip()" title="Перевернуть камеру">🔄</button></div><div id="circSendRow" style="display:none"><button class="circOk" onclick="circSend()">Отправить</button><button class="circNo" onclick="circAbort()">Отменить</button></div></div>
+<div id="circleRec"><div id="circTop"><span id="circTopX" onclick="circAbort()">✕</span><span id="circTopTime">00:00:00</span><span id="circTopHd" onclick="circToggleHd()" title="Нажмите — качество записи HD/SD">HD · 30</span></div><div id="circlePrev"></div><div id="circCorners"><i></i><i></i><i></i><i></i></div><div id="circZoomPill"><button onclick="circSetZoom(1)" class="on" title="Обычный вид">1×</button><button onclick="circSetZoom(2)" title="Приблизить вдвое">2×</button><button onclick="circSetZoom(3)" title="Приблизить втрое">3×</button></div><div id="circHint">Нажмите кнопку — начнётся запись</div><div id="circBottom"><span></span><button id="circRecBtn" onclick="circToggleRec()" title="Начать запись"></button><button id="circFlipBtn2" onclick="circFlip()" title="Перевернуть камеру">🔄</button></div><div id="circSendRow" style="display:none"><button class="circOk" onclick="circSend()">Отправить</button><button class="circNo" onclick="circAbort()">Отменить</button></div></div>
 <script>
 /* v103: клик по тёмному фону закрывает шторку (окна с кнопкой закрытия) */
 document.addEventListener('click', function(e) {
