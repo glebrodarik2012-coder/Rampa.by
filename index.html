@@ -1,3 +1,4 @@
+<!-- rebuild v114: 4 кнопки в один ряд (📎 и 😊 слева, 🎙 и 🎥 справа, крестик закрытия убран из ряда — он в шапке); экран видео заливает весь дисплей без чёрных просветов сверху -->
 <!-- rebuild v113: убраны белые уголки кадра на экране камеры — чистый кадр без рамки -->
 <!-- rebuild v111: зум — селектор как на айфоне снизу (1×/2×/3×), плашка «1,0×» убрана; порог кусочков снижен вчетверо, в скрепке виден прогресс — большие файлы больше не падают «Не удалось расшифровать строку» -->
 <!-- rebuild v110: видео уходит кусочками (и на приёмник, и из приёмника в браузер) — больше не падает «Не удалось расшифровать строку»; экран камеры: честный кадр без обрезки, зум щипком и кнопками +/−, качество HD/SD, аккуратные кнопки с подсказками; лимит видео 20 МБ -->
@@ -300,8 +301,8 @@
   .tgbtn:active { background:#dfe4ea; }
   .tgbtn.rec { background:#c0392b; animation:recpulse 1.1s infinite; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   @keyframes recpulse { 0%,100%{opacity:1} 50%{opacity:.55} }
-  .tgbar { flex-wrap: wrap; }
-  .tgtext { flex: 1 1 200px; min-width:170px; }
+  .tgbar { flex-wrap: nowrap; }
+  .tgtext { flex: 1 1 auto; min-width:0; }
   @media (max-width:480px) { .tgbtn { width:34px; height:34px; font-size:17px; } .tgsend { min-width:36px; height:36px; font-size:16px; } }
   .tgtext textarea { width:100%; max-height:120px; min-height:38px; resize:none; border:none; background:transparent;
     font:inherit; color:inherit; padding:8px 4px; outline:none; box-sizing:border-box; display:block; }
@@ -345,9 +346,9 @@
     font-variant-numeric:tabular-nums; }
   #circTopHd { font-size:15px; font-weight:600; opacity:.95; cursor:pointer;
     user-select:none; -webkit-user-select:none; }
-#circlePrev { width:100vw; height:100vh; border:none; overflow:hidden; }
-  #circlePrev video { width:100%; height:100%; object-fit:cover; background:#000; }
-  #circlePrev video.vidprev { object-fit:contain; }
+#circlePrev { position:absolute; inset:0; width:100%; height:100%; border:none; overflow:hidden; background:#000; }
+  #circlePrev video { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; background:#000; }
+  #circlePrev video.vidprev { object-fit:cover; }
   #circBottom { position:absolute; bottom:0; left:0; right:0; padding:0 30px 34px; display:flex;
     align-items:center; justify-content:space-between; z-index:3; }
   #circBottom span { width:56px; }
@@ -531,7 +532,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v113</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v114</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -695,10 +696,9 @@ window.addEventListener('popstate', function() {
       <button class="tgbtn" id="clipBtn" title="Прикрепить фото, видео или файл">📎</button>
       <button class="tgbtn tg-emoji" title="Смайлы">😊</button>
       <div class="tgtext"><textarea id="chatText" placeholder="Сообщение..." rows="1"></textarea></div>
-      <button class="tgbtn" id="chatCircleBtn" title="Видео — удерживайте">🎥</button>
       <button class="tgbtn" id="chatRecBtn" title="Голосовое — удерживайте">🎙</button>
+      <button class="tgbtn" id="chatCircleBtn" title="Видео — удерживайте">🎥</button>
       <button class="tgsend" id="sendBtn" onclick="sendChat()" title="Отправить">➤</button>
-      <button class="tgbtn" onclick="closeChat()" title="Закрыть">✕</button>
       <input type="file" id="voiceFile" accept="audio/*" style="display:none" onchange="sendVoiceFile(this.files[0])">
       <input type="file" id="chatFile" accept="image/*,video/*,audio/*" style="display:none" onchange="chatPick(this)">
       <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none" onchange="chatPick(this)">
@@ -914,8 +914,9 @@ window.addEventListener('popstate', function() {
 
 <!-- Личный диалог -->
 <div id="dmModal" class="modal">
-  <div class="box">
+  <div class="box" style="position:relative;">
     <b id="dmTitle">Диалог</b>
+    <button class="btn" style="position:absolute;top:10px;right:12px;margin:0;padding:4px 12px;font-size:16px;line-height:1.2;" onclick="closeDm()" title="Закрыть диалог">✕</button>
     <div id="dmMsgs"></div>
     <div id="dmMuteNote" class="mute-note" style="display:none;">
       🔇 Вам запрещено писать в чаты — мут от администратора
@@ -924,10 +925,9 @@ window.addEventListener('popstate', function() {
       <button class="tgbtn" id="dmClipBtn" title="Прикрепить фото, видео или файл">📎</button>
       <button class="tgbtn tg-emoji" title="Смайлы">😊</button>
       <div class="tgtext"><textarea id="dmText" placeholder="Сообщение..." rows="1"></textarea></div>
-      <button class="tgbtn" id="dmCircleBtn" title="Видео — удерживайте">🎥</button>
       <button class="tgbtn" id="dmRecBtn" title="Голосовое — удерживайте">🎙</button>
+      <button class="tgbtn" id="dmCircleBtn" title="Видео — удерживайте">🎥</button>
       <button class="tgsend" id="dmSendBtn" onclick="sendDmMsg()" title="Отправить">➤</button>
-      <button class="tgbtn" onclick="closeDm()" title="Назад">✕</button>
       <input type="file" id="dmVoice" accept="audio/*" style="display:none" onchange="sendDmVoice(this.files[0])">
       <input type="file" id="dmPhoto" accept="image/*" capture="environment" style="display:none" onchange="dmPick(this)">
       <input type="file" id="dmVideo" accept="video/*" capture="environment" style="display:none" onchange="dmPick(this)">
