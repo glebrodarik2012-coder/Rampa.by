@@ -1,4 +1,4 @@
-<!-- rebuild v104: окна снова цельные панели по центру с фоном (шторочная раскладка v103 ломала фон и позицию окон — исправлено); шторки остались у панели смайлов и меню скрепки; клик по тёмному фону закрывает окна; чат и диалоги: лента прокручивается, ввод закреплён снизу; -->
+<!-- rebuild v105: видеокружки заменены на обычные видео (прямоугольный плеер и превью записи); панель смайлов и меню скрепки открываются внутри окна чата, не вылезая за его края; профиль: подписи-строки и ровные кнопки в отдельном ряду; кнопки не наезжают на строку ввода; -->
 <!-- rebuild v102: Overpass быстрее — зеркала спрашиваются все одновременно (чей ответ первым, тот и в дело, медленное зеркало больше не держит поиск); вместо всей границы города — круг вокруг её центра (радиус 5 км, но не меньше половины диагонали границы — в крупном городе не сузим поиск); ответы Overpass кэшируются — повторный поиск не идёт в сеть; запрос здания и подстановка телефона/часов тоже через зеркала, сбои сети не кэшируются; -->
 <!-- rebuild v100: точка — центр здания, а не точка магазина (Overpass is_in+around, кэш зданий); поиск Overpass быстрее: timeout 15→10 с, выборка меньше; плашка «медленно» появляется раньше (8→5 с); -->
 <!-- rebuild v98: поиск по карте ускорен — быстрые Photon и Nominatim спрашиваются сразу, не дожидаясь геокода города, их ответы дорисовываются, когда границы подъедут; границы города прогреваются при открытии формы; пауза после ввода буквы сокращена со 120 до 40 мс; -->
@@ -253,6 +253,12 @@
   .msg .avcircle, .rmsg .avcircle { margin-right:8px; }
   .msg .who { margin-left:0; }
   .profrow { display:flex;align-items:center;gap:14px;margin:10px 0;flex-wrap:wrap; }
+  /* v105: профиль — аккуратные строки и ровные кнопки */
+  #profileModal label { display:block; font-size:13px; color:#555; margin:8px 0 2px; }
+  #profileModal input { width:100%; padding:9px; border:1px solid #ccc; border-radius:6px; font-size:14px; box-sizing:border-box; }
+  .profcol .lbl-file, .profcol .btn { min-width:158px; text-align:center; margin:0; }
+  .profbtns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .profbtns .btn { margin:0; flex:1 1 auto; min-width:120px; }
   .avbig { width:84px;height:84px;border-radius:50%;background:#27ae60;color:#fff;
     display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;
     overflow:hidden;flex-shrink:0; }
@@ -287,7 +293,9 @@
   .tgbtn:active { background:#dfe4ea; }
   .tgbtn.rec { background:#c0392b; animation:recpulse 1.1s infinite; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   @keyframes recpulse { 0%,100%{opacity:1} 50%{opacity:.55} }
-  .tgtext { flex:1; min-width:0; }
+  .tgbar { flex-wrap: wrap; }
+  .tgtext { flex: 1 1 200px; min-width:170px; }
+  @media (max-width:480px) { .tgbtn { width:34px; height:34px; font-size:17px; } .tgsend { min-width:36px; height:36px; font-size:16px; } }
   .tgtext textarea { width:100%; max-height:120px; min-height:38px; resize:none; border:none; background:transparent;
     font:inherit; color:inherit; padding:8px 4px; outline:none; box-sizing:border-box; display:block; }
   .tgsend { min-width:40px; height:40px; border:none; border-radius:20px; background:#27ae60; color:#fff;
@@ -320,11 +328,11 @@
   #circleRec { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:300;
     background:rgba(10,12,16,.92); align-items:center; justify-content:center; flex-direction:column; }
   #circleRec.open { display:flex; }
-  #circlePrev { width:min(72vw,66vh); height:min(72vw,66vh); border-radius:50%; overflow:hidden; background:#000;
+  #circlePrev { width:min(88vw,460px); height:min(58vh,460px); border-radius:14px; overflow:hidden; background:#000;
     border:3px solid rgba(255,255,255,.25); }
   #circlePrev video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
   #circleHint { color:#fff; margin-top:16px; font-size:15px; text-align:center; padding:0 20px; }
-  .circlemsg .vidthumb, .vidthumb.circ { width:210px; height:210px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  /* v105: видеокружки заменены на обычные видео */
 </style>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -466,7 +474,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v104</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v105</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -630,7 +638,7 @@ window.addEventListener('popstate', function() {
       <button class="tgbtn" id="clipBtn" title="Прикрепить фото, видео или файл">📎</button>
       <button class="tgbtn tg-emoji" title="Смайлы">😊</button>
       <div class="tgtext"><textarea id="chatText" placeholder="Сообщение..." rows="1"></textarea></div>
-      <button class="tgbtn" id="chatCircleBtn" title="Видеокружок — удерживайте">🎥</button>
+      <button class="tgbtn" id="chatCircleBtn" title="Видео — удерживайте">🎥</button>
       <button class="tgbtn" id="chatRecBtn" title="Голосовое — удерживайте">🎙</button>
       <button class="tgsend" id="sendBtn" onclick="sendChat()" title="Отправить">➤</button>
       <button class="tgbtn" onclick="closeChat()" title="Закрыть">✕</button>
@@ -763,9 +771,11 @@ window.addEventListener('popstate', function() {
     <input id="profAbout" placeholder="Коротко о себе: график, направление, пожелания">
     <div id="profErr" class="err" style="display:none;"></div>
     <div id="profOk" style="display:none;color:#1e8449;font-size:13px;margin:4px 0;">&#9989; Сохранено</div>
-    <button class="btn btn-in" onclick="saveProfile()">Сохранить</button>
-    <button class="btn" onclick="closeProfile()">Закрыть</button>
-    <button class="btn" onclick="logoutAccount()" style="background:#fff;color:#e74c3c;border:1px solid #e74c3c;">&#128682; Выйти (сменить пользователя)</button>
+    <div class="profbtns">
+      <button class="btn btn-in" onclick="saveProfile()">Сохранить</button>
+      <button class="btn" onclick="closeProfile()">Закрыть</button>
+      <button class="btn" onclick="logoutAccount()" style="background:#fff;color:#e74c3c;border:1px solid #e74c3c;">&#128682; Выйти (сменить пользователя)</button>
+    </div>
   </div>
 </div>
 
@@ -857,7 +867,7 @@ window.addEventListener('popstate', function() {
       <button class="tgbtn" id="dmClipBtn" title="Прикрепить фото, видео или файл">📎</button>
       <button class="tgbtn tg-emoji" title="Смайлы">😊</button>
       <div class="tgtext"><textarea id="dmText" placeholder="Сообщение..." rows="1"></textarea></div>
-      <button class="tgbtn" id="dmCircleBtn" title="Видеокружок — удерживайте">🎥</button>
+      <button class="tgbtn" id="dmCircleBtn" title="Видео — удерживайте">🎥</button>
       <button class="tgbtn" id="dmRecBtn" title="Голосовое — удерживайте">🎙</button>
       <button class="tgsend" id="dmSendBtn" onclick="sendDmMsg()" title="Отправить">➤</button>
       <button class="tgbtn" onclick="closeDm()" title="Назад">✕</button>
@@ -2809,7 +2819,7 @@ function renderMsgs(msgs) {
       }
     }
     const jn = jsStr(m.user);
-    html += '<div class="msg'+(isCircle?' circlemsg':'')+'" data-idx="'+idx+'">'+
+    html += '<div class="msg'+''+'" data-idx="'+idx+'">'+
             '<span class="clickuser" onclick="openUserCard(\''+jn+'\')">'+avChip(m.user, 22)+'</span>'+
             '<span class="who clickuser" onclick="openUserCard(\''+jn+'\')">'+esc(m.user)+':</span>'+
             roleBadge(m.role, true)+' '+
@@ -3759,9 +3769,9 @@ function openDm(peer) {
           media = '<img class="thumbimg" src="'+driveThumb(m.fileUrl)+'" onclick="expandDmPhoto('+idx+')">';
         } else if (dV) {
           const cr = dname.indexOf('кружок-')===0;
-          media = '<div class="vidthumb'+(cr?' circ':'')+'" onclick="playDmVideo('+idx+')">'+
+          media = '<div class="vidthumb" onclick="playDmVideo('+idx+')">'+
                   '<span class="ic">🎬</span>'+
-                  '<span><span class="t">'+(cr?'Кружок':'Видео')+'</span><br>'+
+                  '<span><span class="t">Видео</span><br>'+
                   '<span class="d">нажмите, чтобы посмотреть</span></span></div>';
         } else {
           media = '<a class="filelink" href="'+m.fileUrl+'" target="_blank">📎 Файл: открыть</a>';
@@ -5501,8 +5511,15 @@ function toggleEmoji(anchor) {
   renderEmojiList('recent');
   p.classList.add('open');
   var r = anchor.getBoundingClientRect();
-  p.style.left = Math.max(8, Math.min(window.innerWidth - 340, r.left - 140)) + 'px';
-  p.style.top = Math.max(8, r.top - p.offsetHeight - 8) + 'px';
+  var box = anchor.closest ? anchor.closest('.box') : null;
+  if (box) {
+    var br = box.getBoundingClientRect();
+    p.style.left = Math.max(br.left + 10, Math.min(br.right - p.offsetWidth - 10, r.left)) + 'px';
+    p.style.top = Math.max(br.top + 10, Math.min(br.bottom - p.offsetHeight - 10, r.top - p.offsetHeight - 8)) + 'px';
+  } else {
+    p.style.left = Math.max(8, Math.min(window.innerWidth - 340, r.left - 140)) + 'px';
+    p.style.top = Math.max(8, r.top - p.offsetHeight - 8) + 'px';
+  }
 }
 document.querySelectorAll('.tg-emoji').forEach(function(b) {
   b.addEventListener('click', function(ev) { ev.stopPropagation(); toggleEmoji(b); });
@@ -5521,8 +5538,15 @@ function openClip(scope, anchor) {
                 '<div onclick="clipItem(\'file\')">📄 Файл</div>';
   m.classList.add('open');
   var r = anchor.getBoundingClientRect();
-  m.style.left = r.left + 'px';
-  m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px';
+  var mbox = anchor.closest ? anchor.closest('.box') : null;
+  if (mbox) {
+    var mbr = mbox.getBoundingClientRect();
+    m.style.left = Math.max(mbr.left + 10, Math.min(mbr.right - m.offsetWidth - 10, r.left)) + 'px';
+    m.style.top = Math.max(mbr.top + 10, Math.min(mbr.bottom - m.offsetHeight - 10, r.top - m.offsetHeight - 6)) + 'px';
+  } else {
+    m.style.left = r.left + 'px';
+    m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + 'px';
+  }
 }
 function clipItem(kind) {
   var id;
@@ -5613,7 +5637,7 @@ function circleStart(scope) {
     vid.srcObject = stream;
     pv.appendChild(vid);
     ov.classList.add('open');
-    document.getElementById('circleHint').textContent = '🔴 Запись кружка — отпустите кнопку 🎥, чтобы отправить';
+    document.getElementById('circleHint').textContent = '🔴 Запись видео — отпустите кнопку 🎥, чтобы отправить';
     var rec;
     try { rec = new MediaRecorder(stream, { mimeType: 'video/webm' }); }
     catch(e) {
@@ -5631,7 +5655,7 @@ function circleStart(scope) {
       var r = CIRC_REC; CIRC_REC = null;
       if (!r || r._silent) return;
       var secs = Math.round((nowMs() - r._t0) / 1000);
-      if (secs < 1) { alert('Кружок слишком короткий'); return; }
+      if (secs < 1) { alert('Видео слишком короткое'); return; }
       var blob = new Blob(chunks, { type: r.mimeType || 'video/webm' });
       var file = new File([blob], 'кружок-' + fmtDT(nowMs()).replace(/[.: ]/g, '-') + '.webm', { type: blob.type || 'video/webm' });
       if (CIRC_SCOPE === 'chat') sendVoiceFile(file); else sendDmVoice(file);
@@ -5641,8 +5665,8 @@ function circleStart(scope) {
     CIRC_TIMER = setInterval(function() {
       var left = 60 - Math.round((nowMs() - rec._t0) / 1000);
       document.getElementById('circleHint').textContent = left <= 0
-        ? 'Отправляем кружок...'
-        : '🔴 Запись кружка — отпустите кнопку 🎥 (' + left + ' сек)';
+        ? 'Отправляем видео...'
+        : '🔴 Запись видео — отпустите кнопку 🎥 (' + left + ' сек)';
       if (left <= 0) rec.stop();
     }, 1000);
   }).catch(function() {
