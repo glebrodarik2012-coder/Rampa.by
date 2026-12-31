@@ -352,8 +352,8 @@
   #circCorners i:nth-child(2) { right:0; top:0; border-left:none; border-bottom:none; border-radius:0 8px 0 0; }
   #circCorners i:nth-child(3) { left:0; bottom:0; border-right:none; border-top:none; border-radius:0 0 0 8px; }
   #circCorners i:nth-child(4) { right:0; bottom:0; border-left:none; border-top:none; border-radius:0 0 8px 0; }
-  #circlePrev { width:100vw; height:100vh; border:none; }
-  #circlePrev video { width:100%; height:100%; object-fit:contain; background:#000; }
+  #circlePrev { width:100vw; height:100vh; border:none; overflow:hidden; }
+  #circlePrev video { width:100%; height:100%; object-fit:cover; background:#000; }
   #circlePrev video.vidprev { object-fit:contain; }
   #circBottom { position:absolute; bottom:0; left:0; right:0; padding:0 30px 34px; display:flex;
     align-items:center; justify-content:space-between; z-index:3; }
@@ -538,7 +538,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v111</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v112</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -5819,17 +5819,17 @@ function circDraw() {
   try {
     const vw = CIRC_VID.videoWidth, vh = CIRC_VID.videoHeight;
     if (vw && vh) {
-      if (CIRC_CANVAS.width !== vw || CIRC_CANVAS.height !== vh) { CIRC_CANVAS.width = vw; CIRC_CANVAS.height = vh; }
+      const k = Math.min(1, 1280 / Math.max(window.innerWidth, window.innerHeight));
+      const cw = Math.max(2, Math.round(window.innerWidth * k));
+      const ch = Math.max(2, Math.round(window.innerHeight * k));
+      if (CIRC_CANVAS.width !== cw || CIRC_CANVAS.height !== ch) { CIRC_CANVAS.width = cw; CIRC_CANVAS.height = ch; }
       CIRC_CTX.save();
-      if (CIRC_FACING === 'user') { CIRC_CTX.translate(vw, 0); CIRC_CTX.scale(-1, 1); }
+      if (CIRC_FACING === 'user') { CIRC_CTX.translate(cw, 0); CIRC_CTX.scale(-1, 1); }
       const z = CIRC_ZOOM || 1;
-      if (z > 1) {
-        const sw = Math.max(1, Math.round(vw / z)), sh = Math.max(1, Math.round(vh / z));
-        const sx = Math.round((vw - sw) / 2), sy = Math.round((vh - sh) / 2);
-        CIRC_CTX.drawImage(CIRC_VID, sx, sy, sw, sh, 0, 0, vw, vh);
-      } else {
-        CIRC_CTX.drawImage(CIRC_VID, 0, 0, vw, vh);
-      }
+      const sc = Math.max(cw / vw, ch / vh) * z;
+      const sw = Math.min(vw, cw / sc), sh = Math.min(vh, ch / sc);
+      const sx = (vw - sw) / 2, sy = (vh - sh) / 2;
+      CIRC_CTX.drawImage(CIRC_VID, sx, sy, sw, sh, 0, 0, cw, ch);
       CIRC_CTX.restore();
     }
   } catch(e) {}
