@@ -1,3 +1,4 @@
+<!-- rebuild v108: экран записи как камера в айфоне (таймер, красная кнопка, переворот), видео уходит по видеопути вместо голосового — фикс ошибки «Не удалось расшифровать строку»; битрейт записи снижен, лимит видео 15 МБ -->
 <!-- rebuild v107: запись видео на весь экран с кнопками стоп/переворот/отмена и предпросмотром; переворот камеры одной кнопкой без обрыва записи; удаление сообщений (свои — у всех, админы — любые); файл записи теперь называется «видео-» -->
 <!-- rebuild v106: смайлы, скрепка, запись видео и просмотр аватарки подняты над окнами (были под чатом из-за низкого z-index) -->
 <!-- rebuild v105: видеокружки заменены на обычные видео (прямоугольный плеер и превью записи); панель смайлов и меню скрепки открываются внутри окна чата, не вылезая за его края; профиль: подписи-строки и ровные кнопки в отдельном ряду; кнопки не наезжают на строку ввода; -->
@@ -328,22 +329,35 @@
   #avaBig.open { display:flex; }
   #avaBig img { max-width:96vw; max-height:92vh; border-radius:12px; box-shadow:0 0 60px rgba(0,0,0,.65); }
   #avaBig .x { position:absolute; top:12px; right:18px; color:#fff; font-size:30px; cursor:pointer; opacity:.85; z-index:2; }
-  /* v107: запись видео — весь экран, крупные кнопки */
+  /* v108: экран записи как камера в айфоне — чёрный во весь экран, таймер, красная кнопка */
   #circleRec { display:none; position:fixed; left:0; top:0; right:0; bottom:0; z-index:10180;
-    background:rgba(10,12,16,.96); align-items:center; justify-content:center; flex-direction:column; }
+    background:#000; align-items:center; justify-content:center; flex-direction:column; }
   #circleRec.open { display:flex; }
-  #circlePrev { width:min(94vw,640px); height:min(72vh,640px); border-radius:14px; overflow:hidden; background:#000;
-    border:3px solid rgba(255,255,255,.25); }
+  #circTop { position:absolute; top:0; left:0; right:0; padding:14px 18px; display:flex;
+    align-items:center; justify-content:space-between; z-index:3; color:#fff; }
+  #circTopX { font-size:26px; cursor:pointer; opacity:.9; padding:6px 10px; }
+  #circTopTime { font-size:22px; font-weight:bold; letter-spacing:1px;
+    font-variant-numeric:tabular-nums; }
+  #circTopHd { font-size:13px; font-weight:bold; opacity:.85; }
+  #circlePrev { width:100vw; height:100vh; border:none; }
   #circlePrev video { width:100%; height:100%; object-fit:cover; background:#000; }
   #circlePrev video.vidprev { object-fit:contain; }
-  #circleHint { color:#fff; margin-top:14px; font-size:15px; text-align:center; padding:0 20px; }
-  #circRecRow, #circSendRow { display:flex; gap:16px; margin-top:14px; align-items:center; justify-content:center; }
-  #circRecRow button, #circSendRow button { border:none; cursor:pointer; user-select:none; -webkit-user-select:none; }
-  #circStopBtn { width:64px; height:64px; border-radius:50%; background:#e74c3c; color:#fff; font-size:26px; }
-  #circFlipBtn { width:48px; height:48px; border-radius:50%; background:#2c3e50; color:#fff; font-size:21px; }
-  #circCancelBtn { width:48px; height:48px; border-radius:50%; background:#555; color:#fff; font-size:21px; }
-  #circSendRow .circOk { background:#27ae60; color:#fff; border-radius:24px; padding:12px 28px; font-size:16px; font-weight:bold; }
-  #circSendRow .circNo { background:#555; color:#fff; border-radius:24px; padding:12px 24px; font-size:16px; }
+  #circBottom { position:absolute; bottom:0; left:0; right:0; padding:0 30px 36px; display:flex;
+    align-items:center; justify-content:space-between; z-index:3; }
+  #circBottom span { width:56px; }
+  #circRecBtn { width:78px; height:78px; border-radius:50%; background:#fff;
+    border:5px solid rgba(255,255,255,.35); cursor:pointer; }
+  #circRecBtn.rec { width:62px; height:62px; border-radius:16px; background:#e74c3c;
+    border-color:rgba(255,255,255,.4); }
+  #circFlipBtn2 { width:56px; height:56px; border-radius:50%; background:rgba(255,255,255,.18);
+    color:#fff; font-size:24px; border:none; cursor:pointer; }
+  #circSendRow { position:absolute; bottom:30px; left:0; right:0; display:flex; gap:16px;
+    align-items:center; justify-content:center; z-index:3; }
+  #circSendRow button { border:none; cursor:pointer; user-select:none; -webkit-user-select:none; }
+  #circSendRow .circOk { background:#27ae60; color:#fff; border-radius:24px; padding:12px 28px;
+    font-size:16px; font-weight:bold; }
+  #circSendRow .circNo { background:rgba(255,255,255,.22); color:#fff; border-radius:24px;
+    padding:12px 24px; font-size:16px; }
   /* v105: видеокружки заменены на обычные видео */
 </style>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -486,7 +500,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v107</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v108</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -978,7 +992,7 @@ var COLORS = { free: '#2ecc71', busy: '#f39c12', full: '#e74c3c' };
 var STATUS_LABEL = { free: 'Свободно', busy: 'Занято', full: 'Очередь' };
 var CHAT_BANNED = false, RADIO_BANNED = false;
 var chatUnsub = null, radioUnsub = null, dmUnsub = null, meUnsub = null;
-var MAX_VIDEO_MB = 20;
+var MAX_VIDEO_MB = 15;
 var MAX_RADIO_SEC = 59;
 
 function $(id) { return document.getElementById(id); }
@@ -3018,7 +3032,7 @@ function sendChat() {
   } else if (f && f.type && f.type.indexOf('video/') === 0) {
     if (f.size > MAX_VIDEO_MB * 1024 * 1024) {
       done();
-      alert('Видео больше '+MAX_VIDEO_MB+' МБ — снимите короче (примерно до 12 секунд).');
+      alert('Видео больше '+MAX_VIDEO_MB+' МБ — снимите короче (примерно до 60 секунд).');
       return;
     }
     $('chatText').value = '';
@@ -5642,11 +5656,11 @@ function bindHold(id, scope) {
 bindHold('chatRecBtn', 'chat');
 bindHold('dmRecBtn', 'dm');
 
-/* ---------- Запись видео (v107): весь экран, стоп/переворот/отмена, предпросмотр ---------- */
+/* ---------- Запись видео (v108): экран камеры как в айфоне — таймер сверху, красная кнопка записи, переворот; отправка по видеопути ---------- */
 var CIRC_REC = null, CIRC_STREAM = null, CIRC_SCOPE = 'chat', CIRC_TIMER = null;
 var CIRC_VID = null, CIRC_CANVAS = null, CIRC_CTX = null, CIRC_RAF = null;
 var CIRC_FACING = 'user', CIRC_CHUNKS = [], CIRC_MIME = '', CIRC_STATE = 'idle';
-var CIRC_AUDIO = null, CIRC_BLOB = null;
+var CIRC_AUDIO = null, CIRC_BLOB = null, CIRC_T0 = 0;
 function circStopRaf() { if (CIRC_RAF) { cancelAnimationFrame(CIRC_RAF); CIRC_RAF = null; } }
 function circDraw() {
   if (!CIRC_VID || !CIRC_CANVAS) return;
@@ -5666,8 +5680,17 @@ function applyMirror() {
   const v = document.querySelector('#circlePrev video.live');
   if (v) v.style.transform = (CIRC_FACING === 'user') ? 'scaleX(-1)' : '';
 }
+function circUiRec(show) {
+  const top = document.getElementById('circTop'), bot = document.getElementById('circBottom');
+  if (top) top.style.display = show ? 'flex' : 'none';
+  if (bot) bot.style.display = show ? 'flex' : 'none';
+  const btn = document.getElementById('circRecBtn');
+  if (btn) btn.classList.remove('rec');
+  const tt = document.getElementById('circTopTime');
+  if (tt) tt.textContent = '00:00';
+}
 function circleStart(scope) {
-  if (CIRC_REC) return;
+  if (CIRC_STATE !== 'idle') return;
   var u = getUser();
   if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
   if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
@@ -5687,80 +5710,108 @@ function circleStart(scope) {
     CIRC_AUDIO = stream.getAudioTracks()[0] || null;
     const ov = document.getElementById('circleRec'), pv = document.getElementById('circlePrev');
     pv.innerHTML = '';
-    CIRC_STATE = 'rec'; CIRC_CHUNKS = []; CIRC_BLOB = null;
-    $('circRecRow').style.display = 'flex';
-    $('circSendRow').style.display = 'none';
     const vid = document.createElement('video');
     vid.className = 'live'; vid.muted = true; vid.autoplay = true; vid.playsInline = true;
     vid.srcObject = stream;
     pv.appendChild(vid);
     applyMirror();
     ov.classList.add('open');
-    $('circleHint').textContent = '🔴 Идёт запись — остановите кнопкой ⏹';
-    /* пишем через холст — тогда камеру можно перевернуть прямо во время записи */
-    let recStream = stream;
-    const canvasOk = !!HTMLCanvasElement.prototype.captureStream;
-    if (canvasOk) {
-      CIRC_CANVAS = document.createElement('canvas');
-      CIRC_CTX = CIRC_CANVAS.getContext('2d');
-      CIRC_VID = vid;
-      circDraw();
-      recStream = CIRC_CANVAS.captureStream(25);
-      if (CIRC_AUDIO) recStream.addTrack(CIRC_AUDIO);
-    } else { CIRC_CANVAS = null; CIRC_VID = null; }
-    let rec = null;
-    const mimes = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
-    for (let i = 0; i < mimes.length; i++) {
-      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mimes[i])) {
-        try { rec = new MediaRecorder(recStream, { mimeType: mimes[i] }); CIRC_MIME = mimes[i]; break; } catch(e) {}
-      }
-    }
-    if (!rec) {
-      try { rec = new MediaRecorder(recStream); CIRC_MIME = ''; }
-      catch(e2) { circAbort(); alert('Запись видео не поддерживается на этом устройстве'); return; }
-    }
-    CIRC_REC = rec;
-    rec.ondataavailable = function(e) { if (e.data && e.data.size) CIRC_CHUNKS.push(e.data); };
-    rec.onstop = function() {
-      clearInterval(CIRC_TIMER); CIRC_TIMER = null;
-      circStopRaf();
-      const r = CIRC_REC; CIRC_REC = null;
-      if (!r) return;
-      if (r._silent) { circAbort(); return; }
-      const secs = Math.round((nowMs() - r._t0) / 1000);
-      if (secs < 1) { circAbort(); alert('Видео слишком короткое'); return; }
-      if (CIRC_STREAM) { CIRC_STREAM.getTracks().forEach(function(t) { t.stop(); }); CIRC_STREAM = null; }
-      CIRC_VID = null; CIRC_CANVAS = null;
-      CIRC_BLOB = new Blob(CIRC_CHUNKS, { type: r.mimeType || 'video/webm' });
-      CIRC_STATE = 'preview';
-      pv.innerHTML = '';
-      const pvid = document.createElement('video');
-      pvid.className = 'vidprev'; pvid.controls = true; pvid.autoplay = true; pvid.playsInline = true;
-      pvid.src = URL.createObjectURL(CIRC_BLOB);
-      pv.appendChild(pvid);
-      $('circleHint').textContent = 'Проверьте видео (' + secs + ' сек)';
-      $('circRecRow').style.display = 'none';
-      $('circSendRow').style.display = 'flex';
-    };
-    rec._t0 = nowMs();
-    rec.start();
-    CIRC_TIMER = setInterval(function() {
-      const left = 60 - Math.round((nowMs() - rec._t0) / 1000);
-      $('circleHint').textContent = left <= 0 ? 'Обрабатываем видео...'
-        : '🔴 Идёт запись — остановите кнопкой ⏹ · ' + left + ' сек';
-      if (left <= 0) circStop();
-    }, 1000);
+    CIRC_STATE = 'ready'; CIRC_T0 = 0; CIRC_BLOB = null; CIRC_CHUNKS = [];
+    circUiRec(true);
+    const sr = document.getElementById('circSendRow');
+    if (sr) sr.style.display = 'none';
   }).catch(function() {
     alert('Камера недоступна: разрешите доступ (значок замка в адресной строке)');
   });
+}
+function circToggleRec() {
+  if (CIRC_STATE === 'ready') circBeginRec();
+  else if (CIRC_STATE === 'rec') circStop();
+}
+function circBeginRec() {
+  if (CIRC_STATE !== 'ready' || !CIRC_STREAM) return;
+  const live = document.querySelector('#circlePrev video.live');
+  let recStream = CIRC_STREAM;
+  const canvasOk = !!HTMLCanvasElement.prototype.captureStream;
+  if (canvasOk && live) {
+    CIRC_CANVAS = document.createElement('canvas');
+    CIRC_CTX = CIRC_CANVAS.getContext('2d');
+    CIRC_VID = live;
+    circDraw();
+    recStream = CIRC_CANVAS.captureStream(25);
+    if (CIRC_AUDIO) recStream.addTrack(CIRC_AUDIO);
+  } else { CIRC_CANVAS = null; CIRC_VID = null; }
+  let rec = null;
+  const mimes = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  for (let i = 0; i < mimes.length; i++) {
+    if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mimes[i])) {
+      try { rec = new MediaRecorder(recStream, { mimeType: mimes[i], videoBitsPerSecond: 900000, audioBitsPerSecond: 64000 }); CIRC_MIME = mimes[i]; break; } catch(e) {}
+    }
+  }
+  if (!rec) {
+    try { rec = new MediaRecorder(recStream, { videoBitsPerSecond: 900000 }); CIRC_MIME = ''; }
+    catch(e2) { circAbort(); alert('Запись видео не поддерживается на этом устройстве'); return; }
+  }
+  CIRC_REC = rec;
+  rec.ondataavailable = function(e) { if (e.data && e.data.size) CIRC_CHUNKS.push(e.data); };
+  rec.onstop = function() {
+    clearInterval(CIRC_TIMER); CIRC_TIMER = null;
+    circStopRaf();
+    const r = CIRC_REC; CIRC_REC = null;
+    if (!r) return;
+    if (r._silent) { circAbort(); return; }
+    const secs = Math.round((nowMs() - r._t0) / 1000);
+    if (secs < 1) { circAbort(); alert('Видео слишком короткое'); return; }
+    if (CIRC_STREAM) { CIRC_STREAM.getTracks().forEach(function(t) { t.stop(); }); CIRC_STREAM = null; }
+    CIRC_VID = null; CIRC_CANVAS = null;
+    CIRC_BLOB = new Blob(CIRC_CHUNKS, { type: r.mimeType || 'video/webm' });
+    CIRC_STATE = 'preview';
+    const pv = document.getElementById('circlePrev');
+    pv.innerHTML = '';
+    const pvid = document.createElement('video');
+    pvid.className = 'vidprev'; pvid.controls = true; pvid.autoplay = true; pvid.playsInline = true;
+    pvid.src = URL.createObjectURL(CIRC_BLOB);
+    pv.appendChild(pvid);
+    circUiRec(false);
+    const sr = document.getElementById('circSendRow');
+    if (sr) sr.style.display = 'flex';
+  };
+  rec._t0 = nowMs();
+  CIRC_T0 = rec._t0;
+  rec.start();
+  CIRC_STATE = 'rec';
+  const btn = document.getElementById('circRecBtn');
+  if (btn) btn.classList.add('rec');
+  CIRC_TIMER = setInterval(function() {
+    const s = Math.floor((nowMs() - CIRC_T0) / 1000);
+    const p = function(n){ return n < 10 ? '0'+n : ''+n; };
+    const tt = document.getElementById('circTopTime');
+    if (tt) tt.textContent = p(Math.floor(s/60)) + ':' + p(s % 60);
+    if (s >= 60) circStop();
+  }, 500);
 }
 function circStop() {
   if (CIRC_REC && CIRC_REC.state === 'recording') { try { CIRC_REC.stop(); } catch(e) {} }
 }
 function circFlip() {
-  if (CIRC_STATE !== 'rec') return;
-  if (!CIRC_CANVAS) { alert('Переворот камеры не поддерживается на этом устройстве'); return; }
+  if (CIRC_STATE !== 'rec' && CIRC_STATE !== 'ready') return;
   const next = CIRC_FACING === 'user' ? 'environment' : 'user';
+  if (CIRC_STATE === 'ready') {
+    /* камера ещё не пишет — просто меняем поток предпросмотра */
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: next, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: true })
+    .then(function(s2) {
+      if (CIRC_STATE !== 'ready') { s2.getTracks().forEach(function(t) { t.stop(); }); return; }
+      if (CIRC_STREAM) CIRC_STREAM.getTracks().forEach(function(t) { t.stop(); });
+      CIRC_STREAM = s2;
+      CIRC_AUDIO = s2.getAudioTracks()[0] || null;
+      const v = document.querySelector('#circlePrev video.live');
+      if (v) v.srcObject = s2;
+      CIRC_FACING = next;
+      applyMirror();
+    }).catch(function() { alert('Вторая камера недоступна'); });
+    return;
+  }
+  if (!CIRC_CANVAS) { alert('Переворот камеры не поддерживается на этом устройстве'); return; }
   navigator.mediaDevices.getUserMedia({ video: { facingMode: next, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false })
   .then(function(s2) {
     if (CIRC_STATE !== 'rec') { s2.getTracks().forEach(function(t) { t.stop(); }); return; }
@@ -5773,14 +5824,17 @@ function circFlip() {
 }
 function circSend() {
   if (!CIRC_BLOB) return;
+  if (CIRC_BLOB.size > MAX_VIDEO_MB * 1024 * 1024) {
+    alert('Видео больше ' + MAX_VIDEO_MB + ' МБ — снимите короче (до 60 секунд).');
+    return;
+  }
   const ext = (CIRC_MIME.indexOf('mp4') >= 0) ? 'mp4' : 'webm';
   const file = new File([CIRC_BLOB], 'видео-' + fmtDT(nowMs()).replace(/[.: ]/g, '-') + '.' + ext,
     { type: CIRC_BLOB.type || 'video/webm' });
   const scope = CIRC_SCOPE;
   circAbort();
-  if (scope === 'chat') sendVoiceFile(file); else sendDmVoice(file);
+  sendVideoFile(file, scope);
 }
-function circleAbort() { circAbort(); }
 function circAbort() {
   circStopRaf();
   if (CIRC_REC) { const r = CIRC_REC; CIRC_REC = null; r._silent = true; try { r.stop(); } catch(e) {} }
@@ -5791,18 +5845,43 @@ function circAbort() {
   if (ov) ov.classList.remove('open');
   const pv = document.getElementById('circlePrev');
   if (pv) pv.innerHTML = '';
-  const rr = document.getElementById('circRecRow'), sr = document.getElementById('circSendRow');
-  if (rr) rr.style.display = 'flex';
+  const sr = document.getElementById('circSendRow');
   if (sr) sr.style.display = 'none';
+  circUiRec(true);
 }
 function bindCircle(id, scope) {
   const b = document.getElementById(id);
   if (!b) return;
-  b.addEventListener('pointerdown', function(e) { e.preventDefault(); circleStart(scope); });
+  b.addEventListener('click', function(e) { e.preventDefault(); circleStart(scope); });
   b.addEventListener('contextmenu', function(e) { e.preventDefault(); });
 }
 bindCircle('chatCircleBtn', 'chat');
 bindCircle('dmCircleBtn', 'dm');
+
+/* Отправка записанного видео по видеопути (v108): раньше уходило в голосовой канал и падало на приёмнике */
+function sendVideoFile(f, scope) {
+  const u = getUser();
+  if (!u.name) { alert('Сначала зарегистрируйтесь'); return; }
+  if (CHAT_BANNED) { alert('🔇 Вам запрещено писать в чаты — мут от администратора'); return; }
+  if (f.size > MAX_VIDEO_MB * 1024 * 1024) {
+    alert('Видео больше ' + MAX_VIDEO_MB + ' МБ — снимите короче.');
+    return;
+  }
+  const st = document.getElementById('attachName');
+  if (st) st.textContent = 'Отправляем видео...';
+  uploadFile(f, null, function(res) {
+    if (st) st.textContent = '';
+    if (!res.ok) { alert('Ошибка: ' + res.error); return; }
+    if (scope === 'chat' && activePoint) {
+      pushMsg({ pointId: activePoint, user: u.name, role: u.role,
+                fileName: f.name, fileId: res.id, fileUrl: res.url,
+                mime: f.type || 'video/webm' });
+    } else if (activePeer) {
+      db.collection('dm').add({ from: u.name, to: activePeer, text: '', time: nowMs(),
+        fileId: res.id, fileUrl: res.url, fileName: f.name, fileMime: f.type || 'video/webm' });
+    }
+  });
+}
 
 /* ---------- Аватарка на весь экран ---------- */
 function openAvaBig(url) {
@@ -5854,7 +5933,7 @@ function expandDmPhoto(idx) {
 <div id="emojiPanel"><div id="emojiCats"></div><div id="emojiList"></div></div>
 <div id="clipMenu"></div>
 <div id="avaBig"><span class="x" onclick="closeAvaBig()">✕</span><img id="avaImg" src="" alt=""></div>
-<div id="circleRec"><div id="circlePrev"></div><div id="circleHint"></div><div id="circRecRow"><button id="circStopBtn" onclick="circStop()">⏹</button><button id="circFlipBtn" onclick="circFlip()">🔄</button><button id="circCancelBtn" onclick="circAbort()">✕</button></div><div id="circSendRow" style="display:none"><button class="circOk" onclick="circSend()">Отправить</button><button class="circNo" onclick="circAbort()">Отменить</button></div></div>
+<div id="circleRec"><div id="circTop"><span id="circTopX" onclick="circAbort()">✕</span><span id="circTopTime">00:00</span><span id="circTopHd">HD</span></div><div id="circlePrev"></div><div id="circBottom"><span></span><button id="circRecBtn" onclick="circToggleRec()" title="Начать запись"></button><button id="circFlipBtn2" onclick="circFlip()" title="Перевернуть камеру">🔄</button></div><div id="circSendRow" style="display:none"><button class="circOk" onclick="circSend()">Отправить</button><button class="circNo" onclick="circAbort()">Отменить</button></div></div>
 <script>
 /* v103: клик по тёмному фону закрывает шторку (окна с кнопкой закрытия) */
 document.addEventListener('click', function(e) {
