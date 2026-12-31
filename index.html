@@ -1,4 +1,4 @@
-<!-- rebuild v103: профиль на месте — аватар в шапке снова открывает ПРОФИЛЬ (в v102 он открывал фото на весь экран, из-за этого профиль «пропадал»); все окна — шторкой снизу с анимацией выезда; шторку закрывает клик по тёмному фону; окно бана осталось по центру; -->
+<!-- rebuild v104: окна снова цельные панели по центру с фоном (шторочная раскладка v103 ломала фон и позицию окон — исправлено); шторки остались у панели смайлов и меню скрепки; клик по тёмному фону закрывает окна; чат и диалоги: лента прокручивается, ввод закреплён снизу; -->
 <!-- rebuild v102: Overpass быстрее — зеркала спрашиваются все одновременно (чей ответ первым, тот и в дело, медленное зеркало больше не держит поиск); вместо всей границы города — круг вокруг её центра (радиус 5 км, но не меньше половины диагонали границы — в крупном городе не сузим поиск); ответы Overpass кэшируются — повторный поиск не идёт в сеть; запрос здания и подстановка телефона/часов тоже через зеркала, сбои сети не кэшируются; -->
 <!-- rebuild v100: точка — центр здания, а не точка магазина (Overpass is_in+around, кэш зданий); поиск Overpass быстрее: timeout 15→10 с, выборка меньше; плашка «медленно» появляется раньше (8→5 с); -->
 <!-- rebuild v98: поиск по карте ускорен — быстрые Photon и Nominatim спрашиваются сразу, не дожидаясь геокода города, их ответы дорисовываются, когда границы подъедут; границы города прогреваются при открытии формы; пауза после ввода буквы сокращена со 120 до 40 мс; -->
@@ -116,12 +116,18 @@
 #dmReqModal .btn { margin-top: 4px; }
   .modal { display: none; position: fixed; z-index: 9999; left: 0; top: 0;
            width: 100%; height: 100%; background: rgba(0,0,0,.45);
-           align-items: flex-end; justify-content: center; }
-  .modal .box { animation: srSheetUp .28s ease-out; border-radius: 16px 16px 0 0;
-                width: 100%; max-width: 520px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-  @keyframes srSheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+           align-items: center; justify-content: center; }
+  .modal .box { background: #fff; padding: 20px; border-radius: 12px;
+                max-width: 520px; width: 92%; max-height: 88vh; overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                animation: srPopIn .18s ease-out; }
+  @keyframes srPopIn { from { transform: scale(.96); opacity: .5; } to { transform: scale(1); opacity: 1; } }
   #banModal { align-items: center; }
   #banModal .box { border-radius: 12px; width: 92%; }
+  /* чат и диалоги: окна-колонки, лента сообщений прокручивается, ввод закреплён снизу */
+  #chatModal .box, #dmModal .box { display: flex; flex-direction: column;
+                                   height: min(560px, 86vh); overflow: hidden; }
+  #chatModal #chatMsgs, #dmModal #dmMsgs { flex: 1; }
   #chatMsgs { flex: 1; overflow-y: auto; margin: 10px 0; font-size: 14px; min-height: 200px; }
   .msg { margin: 6px 0; padding: 6px 8px; background: #f0f4f8; border-radius: 8px; }
   .msg .who { font-weight: bold; color: #3498db; }
@@ -460,7 +466,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v103</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта">v104</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
