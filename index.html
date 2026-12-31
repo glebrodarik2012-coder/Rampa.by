@@ -1,4 +1,4 @@
-<!-- rebuild v116: ряд ввода — всегда одна строка на любом экране (камера не падает вниз); при старте сайт сам проверяет приёмник: если код GS-v2 не установлен — сразу подсказка; ошибки отправки теперь показывают полный ответ приёмника, чтобы диагноз был точным -->
+<!-- rebuild v117: ряд ввода — всегда одна строка на любом экране (камера не падает вниз); при старте сайт сам проверяет приёмник: если код GS-v2 не установлен — сразу подсказка; ошибки отправки теперь показывают полный ответ приёмника, чтобы диагноз был точным -->
 <!-- rebuild v114: 4 кнопки в один ряд (📎 и 😊 слева, 🎙 и 🎥 справа, крестик закрытия убран из ряда — он в шапке); экран видео заливает весь дисплей без чёрных просветов сверху -->
 <!-- rebuild v113: убраны белые уголки кадра на экране камеры — чистый кадр без рамки -->
 <!-- rebuild v111: зум — селектор как на айфоне снизу (1×/2×/3×), плашка «1,0×» убрана; порог кусочков снижен вчетверо, в скрепке виден прогресс — большие файлы больше не падают «Не удалось расшифровать строку» -->
@@ -303,7 +303,7 @@
   .tgbtn.rec { background:#c0392b; animation:recpulse 1.1s infinite; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   @keyframes recpulse { 0%,100%{opacity:1} 50%{opacity:.55} }
   .tgbar { flex-wrap: nowrap; }
-  /* v116: одна строка всегда, камера не падает на вторую строку */
+  /* v117: одна строка всегда, камера не падает на вторую строку */
   #chatRow, #dmRow { flex-wrap: nowrap !important; }
   #chatRow .tgtext, #dmRow .tgtext { flex: 1 1 auto; min-width: 0; }
   #chatRow .tgsend, #dmRow .tgsend { flex: 0 0 auto; }
@@ -543,7 +543,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v116</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v117</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1017,12 +1017,12 @@ var fbConfig = {
 };
 /* Адрес приёмника файлов (Apps Script /exec) */
 var UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbz99AkKEwfy01nnAtk3GOF0jFBgQxjT1GQL7L2pEfL6s-eVrARSu7wBsy1xwqZAAhvpEw/exec';
-/* v116: при старте спрашиваем у приёмника версию — если код GS-v2 туда не вставлен,
+/* v117: при старте спрашиваем у приёмника версию — если код GS-v2 туда не вставлен,
    предупреждаем сразу, а не через загадочную ошибку при отправке */
 setTimeout(function(){
   fetch(UPLOAD_URL + '?v=1').then(function(r){ return r.json(); }).then(function(res){
     console.log('[приёмник] ответ:', JSON.stringify(res));
-    if (!res || res.ver !== 'GS-v2') {
+    if (!res || (res.ver !== 'GS-v2' && res.ver !== 'GS-v3')) {
       var st = document.getElementById('attachName');
       if (st) st.textContent = '⚠ Приёмник файлов ещё старый: установите код GS-v2 и сделайте Deploy → New version';
     }
@@ -1092,6 +1092,7 @@ function sendChunked(b64, file, cb, onProgress) {
     fd.append('chunkId', upId);
     fd.append('part', String(i));
     fd.append('parts', String(parts));
+    fd.append('fileSize', String(file.size || 0));
     fd.append('fileName', file.name || 'file');
     fd.append('fileMime', file.type || 'application/octet-stream');
     fetch(UPLOAD_URL, { method: 'POST', body: fd })
@@ -1109,10 +1110,12 @@ function uploadFile(file, onProgress, cb) {
   const fr = new FileReader();
   fr.onload = function(e) {
     const b64 = String(e.target.result).split(',')[1];
+    if (!b64 || b64.length < 64) { cb({ ok: false, error: 'файл не считался: размер ' + (file.size || 0) + ' байт — телефон отдал пустышку. Откройте файл в галерее и выберите заново' }); return; }
     if (b64.length > CHUNK_CHARS) { sendChunked(b64, file, cb, onProgress); return; }
-    if (onProgress) onProgress('Отправляем файл...');
+    if (onProgress) onProgress('Отправляем файл (' + (file.size > 1048576 ? (file.size / 1048576).toFixed(1) + ' МБ' : Math.ceil((file.size || 0) / 1024) + ' КБ') + ')...');
     const fd = new FormData();
     fd.append('fileBase64', b64);
+    fd.append('fileSize', String(file.size || 0));
     fd.append('fileName', file.name || 'file');
     fd.append('fileMime', file.type || 'application/octet-stream');
     fetch(UPLOAD_URL, { method: 'POST', body: fd })
@@ -1120,6 +1123,7 @@ function uploadFile(file, onProgress, cb) {
       .then(function(res){ cb(res.ok ? res : { ok: false, error: (res && res.error ? String(res.error) : 'ответ приёмника: ' + JSON.stringify(res)) }); })
       .catch(function(err){ cb({ ok: false, error: String(err) + ' — сеть не дошла до приёмника' }); });
   };
+  fr.onerror = function() { cb({ ok: false, error: 'файл не удалось прочитать — выберите его заново' }); };
   fr.readAsDataURL(file);
 }
 function ptHintSet(text) {
