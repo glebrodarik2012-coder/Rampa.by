@@ -1,4 +1,4 @@
-<!-- rebuild v115: порядок кнопок в строке ввода — 📎 файл, 😊 смайлы, [текст], 🎙 голос, 🎥 видео (камера справа); это проверка сборки: если камера слева — вы всё ещё на v113 -->
+<!-- rebuild v116: ряд ввода — всегда одна строка на любом экране (камера не падает вниз); при старте сайт сам проверяет приёмник: если код GS-v2 не установлен — сразу подсказка; ошибки отправки теперь показывают полный ответ приёмника, чтобы диагноз был точным -->
 <!-- rebuild v114: 4 кнопки в один ряд (📎 и 😊 слева, 🎙 и 🎥 справа, крестик закрытия убран из ряда — он в шапке); экран видео заливает весь дисплей без чёрных просветов сверху -->
 <!-- rebuild v113: убраны белые уголки кадра на экране камеры — чистый кадр без рамки -->
 <!-- rebuild v111: зум — селектор как на айфоне снизу (1×/2×/3×), плашка «1,0×» убрана; порог кусочков снижен вчетверо, в скрепке виден прогресс — большие файлы больше не падают «Не удалось расшифровать строку» -->
@@ -303,6 +303,16 @@
   .tgbtn.rec { background:#c0392b; animation:recpulse 1.1s infinite; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   @keyframes recpulse { 0%,100%{opacity:1} 50%{opacity:.55} }
   .tgbar { flex-wrap: nowrap; }
+  /* v116: одна строка всегда, камера не падает на вторую строку */
+  #chatRow, #dmRow { flex-wrap: nowrap !important; }
+  #chatRow .tgtext, #dmRow .tgtext { flex: 1 1 auto; min-width: 0; }
+  #chatRow .tgsend, #dmRow .tgsend { flex: 0 0 auto; }
+  @media (max-width:480px) {
+    .tgbar { gap: 3px; padding: 5px; }
+    .tgbtn { width: 31px; height: 31px; font-size: 16px; }
+    .tgsend { min-width: 34px; height: 34px; font-size: 15px; padding: 0 10px; }
+    .tgtext textarea { padding: 7px 2px; }
+  }
   .tgtext { flex: 1 1 auto; min-width:0; }
   @media (max-width:480px) { .tgbtn { width:34px; height:34px; font-size:17px; } .tgsend { min-width:36px; height:36px; font-size:16px; } }
   .tgtext textarea { width:100%; max-height:120px; min-height:38px; resize:none; border:none; background:transparent;
@@ -533,7 +543,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v115</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v116</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1007,6 +1017,17 @@ var fbConfig = {
 };
 /* Адрес приёмника файлов (Apps Script /exec) */
 var UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbz99AkKEwfy01nnAtk3GOF0jFBgQxjT1GQL7L2pEfL6s-eVrARSu7wBsy1xwqZAAhvpEw/exec';
+/* v116: при старте спрашиваем у приёмника версию — если код GS-v2 туда не вставлен,
+   предупреждаем сразу, а не через загадочную ошибку при отправке */
+setTimeout(function(){
+  fetch(UPLOAD_URL + '?v=1').then(function(r){ return r.json(); }).then(function(res){
+    console.log('[приёмник] ответ:', JSON.stringify(res));
+    if (!res || res.ver !== 'GS-v2') {
+      var st = document.getElementById('attachName');
+      if (st) st.textContent = '⚠ Приёмник файлов ещё старый: установите код GS-v2 и сделайте Deploy → New version';
+    }
+  }).catch(function(){ console.warn('[приёмник] не ответил на проверку версии'); });
+}, 2500);
 var SERVE_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0nkdng-B43J9WJ_MYboJKiBlYKYy7sO2lvje9AdusqKgei3Shx7g/exec';
 /* Имена администраторов. Чтобы дать админку ещё кому-то —
    допишите имя через запятую: ['Матвей Родак', 'Вася'] */
@@ -1076,7 +1097,7 @@ function sendChunked(b64, file, cb, onProgress) {
     fetch(UPLOAD_URL, { method: 'POST', body: fd })
       .then(function(r){ return r.json(); })
       .then(function(res) {
-        if (!res.ok) { cb({ ok: false, error: res.error || 'ошибка' }); return; }
+        if (!res.ok) { cb({ ok: false, error: (res && res.error ? String(res.error) : 'ответ приёмника: ' + JSON.stringify(res)) }); return; }
         i++;
         if (i < parts) next(); else cb(res);
       })
@@ -1096,8 +1117,8 @@ function uploadFile(file, onProgress, cb) {
     fd.append('fileMime', file.type || 'application/octet-stream');
     fetch(UPLOAD_URL, { method: 'POST', body: fd })
       .then(function(r){ return r.json(); })
-      .then(function(res){ cb(res.ok ? res : { ok: false, error: res.error || 'ошибка' }); })
-      .catch(function(err){ cb({ ok: false, error: String(err) }); });
+      .then(function(res){ cb(res.ok ? res : { ok: false, error: (res && res.error ? String(res.error) : 'ответ приёмника: ' + JSON.stringify(res)) }); })
+      .catch(function(err){ cb({ ok: false, error: String(err) + ' — сеть не дошла до приёмника' }); });
   };
   fr.readAsDataURL(file);
 }
