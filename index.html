@@ -1,4 +1,4 @@
-<!-- rebuild v127: видео собирается через приёмник GS-v8 по имени файла (прямая ссылка на Диск iPhone не проигрывает); на iPhone плеер сразу идёт в сборку, без ложной попытки; после выгрузки на сервере пишется «Загружено, обрабатываем...» -->
+<!-- rebuild v128: видео собирается через приёмник GS-v8 по имени файла (прямая ссылка на Диск iPhone не проигрывает); на iPhone плеер сразу идёт в сборку, без ложной попытки; после выгрузки на сервере пишется «Загружено, обрабатываем...» -->
 <!-- rebuild v126: починена отправка — XHR с живым процентом остался, но при сбое сети («сеть не дошла до приёмника») запрос автоматически повторяется через fetch, который работал в v122–v124; запасной путь есть и у крупных кусочков, и у мелких файлов -->
 <!-- rebuild v125: видео — как в Телеграме: превью-кадр в пузыре, полноэкранный плеер, воспроизведение прямо с Диска (мгновенно, без сборки файла); отправка одним крупным куском — 8-секундное видео уходит одним запросом; честный прогресс выгрузки через XHR; приёмник GS-v8 -->
 <!-- rebuild v123: с верхней части страницы убран видимый текст changelog (в v122 комментарий был оборван и его хвост показывался как текст); отправка видео ускорена — кусочки по 1.5 МБ летят по три одновременно, прогресс в процентах; кусочек дублируется и в поле chunkBase64 (GS-v5 ищет данные под этим именем, сайт слал только chunk); ошибки показывают diag приёмника целиком; проверка приёмника принимает GS-v5 или GS-v6 -->
@@ -566,7 +566,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v127</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v128</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1047,7 +1047,7 @@ setTimeout(function(){
     console.log('[приёмник] ответ:', JSON.stringify(res));
     if (!res || String(res.ver || '').indexOf('GS-v') !== 0) {
       var st = document.getElementById('attachName');
-      if (st) st.textContent = '⚠ Приёмник файлов ещё старый: установите код GS-v8 и сделайте Deploy → New version';
+      if (st) st.textContent = '⚠ Приёмник файлов ещё старый: установите код GS-v9 и сделайте Deploy → New version';
     }
   }).catch(function(){ console.warn('[приёмник] не ответил на проверку версии'); });
 }, 2500);
@@ -1125,7 +1125,7 @@ function postUpload(fd, onUploadProgress, cb) {
   function fetchFallback(msg) {
     if (settled) return;
     settled = true;
-    if (onUploadProgress) { try { onUploadProgress({ lengthComputable: true, loaded: 999999999 }); } catch (e) {} }
+    if (onUploadProgress) { try { onUploadProgress({ lengthComputable: false, loaded: 0 }); } catch (e) {} }
     fetch(UPLOAD_URL, { method: 'POST', body: fd })
       .then(function(r) { return r.text().then(function(t) { return { status: r.status, text: t }; }); })
       .then(function(o) {
@@ -1161,7 +1161,7 @@ function sendChunked(b64, file, cb, onProgress) {
   const upId = 'c' + nowMs().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
   let sent = 0, idx = 0, doneBytes = 0, failed = false, finalRes = null;
   const flight = {}; /* сколько байт каждого кусочка уже выгрузилось */
-  const upMark = {}; let upEnded = 0; /* v127: кто уже выгрузился до конца */
+  const upMark = {}; let upEnded = 0; /* v128: кто уже выгрузился до конца */
   function showPct() {
     if (!onProgress) return;
     let inFlight = 0;
@@ -1175,6 +1175,7 @@ function sendChunked(b64, file, cb, onProgress) {
     fd.append('chunk', piece);
     fd.append('chunkId', upId);
     fd.append('part', String(i));
+    fd.append('chunkIndex', String(i));
     fd.append('parts', String(parts));
     fd.append('fileSize', String(file.size || 0));
     fd.append('fileName', file.name || 'file');
@@ -1188,7 +1189,7 @@ function sendChunked(b64, file, cb, onProgress) {
             upMark[i] = true; upEnded++;
             if (upEnded >= parts && onProgress) onProgress('Загружено, обрабатываем на сервере...');
           }
-        }
+        } else if (ev && onProgress) { onProgress('Передаём на сервер...'); }
       }, function(err, res) {
         if (err) { reject(new Error(err.error || String(err && err.message || err))); return; }
         if (res.id) finalRes = res; /* ответ, который собрал файл целиком */
@@ -1209,7 +1210,15 @@ function sendChunked(b64, file, cb, onProgress) {
   function worker() {
     if (failed) return;
     if (idx >= parts) {
-      if (sent >= parts) { if (onProgress) onProgress('Отправляем 100%...'); cb(finalRes || { ok: true }); }
+      if (sent >= parts) {
+        function finishM(res) { if (onProgress) onProgress('Отправляем 100%...'); cb(res && res.ok ? res : (finalRes || res || { ok: true })); }
+        if (finalRes && finalRes.id) { finishM(finalRes); return; }
+        if (onProgress) onProgress('Собираем файл на сервере...');
+        mediaJson('?action=merge&cid=' + encodeURIComponent(upId) + '&tot=' + parts +
+          '&name=' + encodeURIComponent(file.name || 'file') + '&mime=' + encodeURIComponent(file.type || 'application/octet-stream') + '&t=' + nowMs())
+          .then(finishM)
+          .catch(function() { finishM(finalRes || { ok: true }); });
+      }
       return;
     }
     const my = idx++;
@@ -1268,13 +1277,14 @@ function cleanB64(s) {
   return k >= 0 ? s.slice(k + 8) : s;
 }
 function uploadFile(file, onProgress, cb) {
+  const cbSafe = function(res) { if (res && res.ok && !res.id) { cb({ ok: false, error: 'приёмник не собрал файл — установите приёмник GS-v9 (Deploy → New version)' }); return; } cb(res); };
   if ((file.size || 0) < 64) { cb({ ok: false, error: 'файл пустой (' + (file.size || 0) + ' байт) — телефон отдал пустышку. Откройте файл в галерее и выберите заново' }); return; }
   if (onProgress) onProgress('Отправляем файл (' + fmtSize(file.size) + ')...');
   fileToB64(file, function(b64, err) {
     if (err) { cb({ ok: false, error: err }); return; }
     b64 = cleanB64(b64);
     if (!b64 || b64.length < 64) { cb({ ok: false, error: 'телефон не отдал содержимое файла — откройте его в галерее и выберите заново' }); return; }
-    if (b64.length > CHUNK_CHARS) { sendChunked(b64, file, cb, onProgress); return; }
+    if (b64.length > CHUNK_CHARS) { sendChunked(b64, file, cbSafe, onProgress); return; }
     const fd = new FormData();
     fd.append('fileBase64', b64);
     fd.append('fileSize', String(file.size || 0));
@@ -1286,11 +1296,11 @@ function uploadFile(file, onProgress, cb) {
       if (onProgress && ev.lengthComputable) {
         onProgress('Отправляем ' + Math.min(99, Math.round((ev.loaded / b64.length) * 100)) + '%...');
         if (!upEnd && ev.total > 0 && ev.loaded >= ev.total) { upEnd = true; onProgress('Загружено, обрабатываем на сервере...'); }
-      }
+      } else if (ev && onProgress) { onProgress('Передаём на сервер...'); }
     }, function(err, res) {
       if (err) { cb({ ok: false, error: err.error || String(err && err.message || err) }); return; }
       if (onProgress) onProgress('Отправляем 100%...');
-      cb(res);
+      cbSafe(res);
     });
   });
 }
@@ -1382,7 +1392,7 @@ function mediaCachePush(id, blob) {
   const keys = Object.keys(MEDIA_CACHE);
   if (keys.length > 20) { delete MEDIA_CACHE[keys[0]]; }
 }
-/* v127: сборка видео через приёмник GS-v8 по имени файла — надёжный путь для iPhone;
+/* v128: сборка видео через приёмник GS-v8 по имени файла — надёжный путь для iPhone;
    старый протокол probe/part остаётся запасным */
 function gsv8Fetch(name, mime, onStat, cb) {
   mediaJson('?action=meta&name=' + encodeURIComponent(name) + '&t=' + nowMs())
@@ -1488,7 +1498,7 @@ function playMediaInto(box, url, name, mime) {
   box.textContent = '⏳ Загружаем видео...';
   getMediaBlob(id, name, mime, function(blob, err) {
     if (!document.body.contains(box)) return;
-    if (!blob) { box.textContent = '❌ Не удалось загрузить видео'; return; }
+    if (!blob) { box.textContent = '❌ Не удалось: ' + (err && err.message ? err.message : 'видео не загрузилось'); return; }
     const v = document.createElement('video');
     v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
     v.src = URL.createObjectURL(blob);
@@ -3331,7 +3341,7 @@ function openVideoPlayer(url, name, mime) {
   function close() { try { v.pause(); } catch (e) {} ov.remove(); document.body.style.overflow = ''; }
   ov.addEventListener('click', function(e) { if (e.target === ov || e.target === box) close(); });
   v.addEventListener('loadeddata', function() { st.style.display = 'none'; });
-  /* v127: прямой адрес не сработал — собираем видео через приёмник (GS-v8 по имени, затем старый протокол) */
+  /* v128: прямой адрес не сработал — собираем видео через приёмник (GS-v8 по имени, затем старый протокол) */
   function assemble() {
     const id = driveId(url);
     if (!id) { st.textContent = '❌ Не удалось загрузить видео'; return; }
@@ -3339,14 +3349,14 @@ function openVideoPlayer(url, name, mime) {
     st.textContent = '⏳ Загружаем видео...';
     getMediaBlob(id, name, mime, function(blob, err) {
       if (!document.body.contains(v)) return;
-      if (!blob) { st.textContent = '❌ Не удалось загрузить видео'; return; }
+      if (!blob) { st.textContent = '❌ Не удалось: ' + (err && err.message ? err.message : 'видео не загрузилось'); return; }
       st.style.display = 'none';
       v.src = URL.createObjectURL(blob);
       v.play().catch(function(){});
     });
   }
   v.addEventListener('error', assemble);
-  /* v127: на iPhone прямая ссылка на Диск не проигрывается — идём в сборку сразу */
+  /* v128: на iPhone прямая ссылка на Диск не проигрывается — идём в сборку сразу */
   if (/iP(hone|ad|od)/.test(navigator.userAgent)) { assemble(); return; }
   v.src = driveVideo(url);
   v.play().catch(function(){});
@@ -6227,11 +6237,11 @@ function circBeginRec() {
   const mimes = ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
   for (let i = 0; i < mimes.length; i++) {
     if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mimes[i])) {
-      try { rec = new MediaRecorder(recStream, { mimeType: mimes[i], videoBitsPerSecond: CIRC_HD ? 1800000 : 700000, audioBitsPerSecond: 64000 }); CIRC_MIME = mimes[i]; break; } catch(e) {}
+      try { rec = new MediaRecorder(recStream, { mimeType: mimes[i], videoBitsPerSecond: CIRC_HD ? 1200000 : 700000, audioBitsPerSecond: 64000 }); CIRC_MIME = mimes[i]; break; } catch(e) {}
     }
   }
   if (!rec) {
-    try { rec = new MediaRecorder(recStream, { videoBitsPerSecond: CIRC_HD ? 1800000 : 700000 }); CIRC_MIME = ''; }
+    try { rec = new MediaRecorder(recStream, { videoBitsPerSecond: CIRC_HD ? 1200000 : 700000 }); CIRC_MIME = ''; }
     catch(e2) { circAbort(); alert('Запись видео не поддерживается на этом устройстве'); return; }
   }
   CIRC_REC = rec;
