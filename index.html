@@ -1,3 +1,4 @@
+<!-- rebuild v124: медиа (видео, голосовые, картинки) качаются с того же приёмника, куда отправляются (GS-v7 умеет и принимать, и отдавать файлы); отправка видео быстрее: кусочек 675 КБ вместо 1.5 МБ, первый процент появляется через секунды, а не через полминуты -->
 <!-- rebuild v123: с верхней части страницы убран видимый текст changelog (в v122 комментарий был оборван и его хвост показывался как текст); отправка видео ускорена — кусочки по 1.5 МБ летят по три одновременно, прогресс в процентах; кусочек дублируется и в поле chunkBase64 (GS-v5 ищет данные под этим именем, сайт слал только chunk); ошибки показывают diag приёмника целиком; проверка приёмника принимает GS-v5 или GS-v6 -->
 <!-- rebuild v119: сайт сам срезает подпись «…;base64,» перед отправкой — лишние «mp4a.40.2;base64,» больше не едут на приёмник;
 проверка приёмника принимает GS-v4 (ложная тревога «приёмник старый» убрана); кусочек при сбое сети отправляется повторно до 2 раз -->
@@ -548,7 +549,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v123</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge"v1243</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1029,11 +1030,23 @@ setTimeout(function(){
     console.log('[приёмник] ответ:', JSON.stringify(res));
     if (!res || String(res.ver || '').indexOf('GS-v') !== 0) {
       var st = document.getElementById('attachName');
-      if (st) st.textContent = '⚠ Приёмник файлов ещё старый: установите код GS-v6 и сделайте Deploy → New version';
+      if (st) st.textContent = '⚠ Приёмник файлов ещё старый: установите код GS-v7 и сделайте Deploy → New version';
     }
   }).catch(function(){ console.warn('[приёмник] не ответил на проверку версии'); });
 }, 2500);
 var SERVE_URL = 'https://script.google.com/macros/s/AKfycbwyuVZPuPWqwDnC9k0nkdng-B43J9WJ_MYboJKiBlYKYy7sO2lvje9AdusqKgei3Shx7g/exec';
+/* v124: медиа (видео, голосовые, картинки) качаем с того же приёмника, что и отправляем (GS-v7);
+   старые файлы с прежнего адреса подхватываются откатом на SERVE_URL */
+var MEDIA_URL = UPLOAD_URL;
+function mediaJson(suffix) {
+  return fetch(MEDIA_URL + suffix).then(function(r){ return r.json(); }).then(function(res) {
+    if (res && res.ok) return res;
+    return fetch(SERVE_URL + suffix).then(function(r){ return r.json(); });
+  }).catch(function(e) {
+    if (e === 0) return fetch(SERVE_URL + suffix).then(function(r){ return r.json(); });
+    throw e;
+  });
+}
 /* Имена администраторов. Чтобы дать админку ещё кому-то —
    допишите имя через запятую: ['Матвей Родак', 'Вася'] */
 var ADMIN_NAMES = ['Матвей Родак', 'Глеб Родак'];
@@ -1084,7 +1097,7 @@ function initDB() {
 /* ---------- Загрузка файлов через приёмник ----------
    v109: большие файлы (видео) уходят кусочками — приёмник собирает их в целый файл.
    Мелкие (фото, голосовые) идут одним куском, как раньше. */
-var CHUNK_CHARS = 2000000; /* кусок base64: примерно 1.5 МБ данных — Apps Script тянет спокойно, а запросов в 6 раз меньше */
+var CHUNK_CHARS = 900000; /* кусок base64: примерно 1.5 МБ данных — Apps Script тянет спокойно, а запросов в 6 раз меньше */
 var CONC_UPLOAD = 3; /* сколько кусочков летит одновременно */
 function sendChunked(b64, file, cb, onProgress) {
   const parts = Math.ceil(b64.length / CHUNK_CHARS);
@@ -1222,8 +1235,7 @@ function getSchemeImg(id, cb) {
   if (SCHEME_IMG[id]) { cb(SCHEME_IMG[id], null); return; }
   if (SCHEME_IMG_PEND[id]) { SCHEME_IMG_PEND[id].push(cb); return; }
   SCHEME_IMG_PEND[id] = [cb];
-  fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs())
-    .then(function(r){ return r.json(); })
+  mediaJson('?id=' + id + '&t=' + nowMs())
     .then(function(res) {
       if (!res.ok || !res.data) throw new Error(res.error || 'нет данных');
       var bin = atob(res.data);
@@ -1290,16 +1302,14 @@ function getMediaBlob(id, cb) {
     const w = MEDIA_PEND[id] || []; delete MEDIA_PEND[id];
     w.forEach(function(f) { f(null, e); });
   }
-  fetch(SERVE_URL + '?id=' + id + '&probe=1&t=' + nowMs())
-    .then(function(r){ return r.json(); })
+  mediaJson('?id=' + id + '&probe=1&t=' + nowMs())
     .then(function(res) {
       if (!res.ok || !res.parts) throw new Error(res.error || 'нет данных');
       const n = res.parts, mime = res.mime || 'video/mp4';
       const chunks = new Array(n); let done = 0;
       for (let p = 0; p < n; p++) {
         (function(idx) {
-          fetch(SERVE_URL + '?id=' + id + '&part=' + idx + '&parts=' + n)
-            .then(function(r){ return r.json(); })
+          mediaJson('?id=' + id + '&part=' + idx + '&parts=' + n)
             .then(function(pc) {
               if (!pc.ok) throw new Error(pc.error || 'нет данных');
               const bin = atob(pc.data);
@@ -1383,8 +1393,7 @@ function prefetchAudio(id) {
 
 /* загрузка файла как данных через приёмник (обходит редиректы Drive) */
 function loadAudioBlob(id, cb) {
-  fetch(SERVE_URL + '?id=' + id + '&t=' + nowMs())
-    .then(function(r){ return r.json(); })
+  mediaJson('?id=' + id + '&t=' + nowMs())
     .then(function(res) {
       if (!res.ok || !res.data) { cb(null, res.error || 'приёмник не ответил'); return; }
       const bin = atob(res.data);
