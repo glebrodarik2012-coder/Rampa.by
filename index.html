@@ -1,3 +1,4 @@
+<!-- rebuild v129: надпись при отправке — просто «Отправляем...»; размер кусочка синхронизирован с GitHub (6000000) -->
 <!-- rebuild v128: видео собирается через приёмник GS-v8 по имени файла (прямая ссылка на Диск iPhone не проигрывает); на iPhone плеер сразу идёт в сборку, без ложной попытки; после выгрузки на сервере пишется «Загружено, обрабатываем...» -->
 <!-- rebuild v126: починена отправка — XHR с живым процентом остался, но при сбое сети («сеть не дошла до приёмника») запрос автоматически повторяется через fetch, который работал в v122–v124; запасной путь есть и у крупных кусочков, и у мелких файлов -->
 <!-- rebuild v125: видео — как в Телеграме: превью-кадр в пузыре, полноэкранный плеер, воспроизведение прямо с Диска (мгновенно, без сборки файла); отправка одним крупным куском — 8-секундное видео уходит одним запросом; честный прогресс выгрузки через XHR; приёмник GS-v8 -->
@@ -566,7 +567,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v128</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v129</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -1114,7 +1115,7 @@ function initDB() {
 /* ---------- Загрузка файлов через приёмник ----------
    v109: большие файлы (видео) уходят кусочками — приёмник собирает их в целый файл.
    Мелкие (фото, голосовые) идут одним куском, как раньше. */
-var CHUNK_CHARS = 6000000; /* v125: кусок base64 ~2.2 МБ данных — 8-секундное видео уходит ОДНИМ запросом; Apps Script тянет спокойно */
+var CHUNK_CHARS = 6000000; /* v125: кусок base64 ~4.4 МБ данных — 8-секундное видео уходит ОДНИМ запросом; Apps Script тянет спокойно */
 var CONC_UPLOAD = 3; /* сколько кусочков летит одновременно (для длинных видео) */
 /* v126: единый отправщик на приёмник. Сначала XHR — он даёт живой процент выгрузки.
    Если браузер не довёл запрос (ошибка «сеть не дошла до приёмника» — так ведёт себя XHR
@@ -1187,9 +1188,9 @@ function sendChunked(b64, file, cb, onProgress) {
           flight[i] = ev.loaded; showPct();
           if (!upMark[i] && ev.total > 0 && ev.loaded >= ev.total) {
             upMark[i] = true; upEnded++;
-            if (upEnded >= parts && onProgress) onProgress('Загружено, обрабатываем на сервере...');
+            if (upEnded >= parts && onProgress) onProgress('Отправляем...');
           }
-        } else if (ev && onProgress) { onProgress('Передаём на сервер...'); }
+        } else if (ev && onProgress) { onProgress('Отправляем...'); }
       }, function(err, res) {
         if (err) { reject(new Error(err.error || String(err && err.message || err))); return; }
         if (res.id) finalRes = res; /* ответ, который собрал файл целиком */
@@ -1213,7 +1214,7 @@ function sendChunked(b64, file, cb, onProgress) {
       if (sent >= parts) {
         function finishM(res) { if (onProgress) onProgress('Отправляем 100%...'); cb(res && res.ok ? res : (finalRes || res || { ok: true })); }
         if (finalRes && finalRes.id) { finishM(finalRes); return; }
-        if (onProgress) onProgress('Собираем файл на сервере...');
+        if (onProgress) onProgress('Отправляем...');
         mediaJson('?action=merge&cid=' + encodeURIComponent(upId) + '&tot=' + parts +
           '&name=' + encodeURIComponent(file.name || 'file') + '&mime=' + encodeURIComponent(file.type || 'application/octet-stream') + '&t=' + nowMs())
           .then(finishM)
@@ -1295,8 +1296,8 @@ function uploadFile(file, onProgress, cb) {
     postUpload(fd, function(ev) {
       if (onProgress && ev.lengthComputable) {
         onProgress('Отправляем ' + Math.min(99, Math.round((ev.loaded / b64.length) * 100)) + '%...');
-        if (!upEnd && ev.total > 0 && ev.loaded >= ev.total) { upEnd = true; onProgress('Загружено, обрабатываем на сервере...'); }
-      } else if (ev && onProgress) { onProgress('Передаём на сервер...'); }
+        if (!upEnd && ev.total > 0 && ev.loaded >= ev.total) { upEnd = true; onProgress('Отправляем...'); }
+      } else if (ev && onProgress) { onProgress('Отправляем...'); }
     }, function(err, res) {
       if (err) { cb({ ok: false, error: err.error || String(err && err.message || err) }); return; }
       if (onProgress) onProgress('Отправляем 100%...');
