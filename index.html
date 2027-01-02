@@ -500,10 +500,11 @@
    в истории браузера. Кнопка «назад» на телефоне шагает по этим экранам:
    из рации — на главную, из диалога — назад. Выход с сайта происходит
    только когда все экраны закрыты и идти назад больше некуда. */
-var SR_ORDER = ['schemeViewModal','admModal','dmReqModal','userCardModal','profileModal','dmModal',
+var SR_ORDER = ['circleRec','avaBig','schemeViewModal','admModal','dmReqModal','userCardModal','profileModal','dmModal',
                 'rateModal','carsModal','addModal','chatModal','muteModal',
                 'radioModal','regModal','pickModal'];
-var SR_CLOSE = { schemeViewModal:'closeSchemeView', admModal:'closeAdmin', dmReqModal:null, userCardModal:'closeUserCard',
+var SR_CLOSE = { circleRec:'circAbort', avaBig:'closeAvaBig',
+                 schemeViewModal:'closeSchemeView', admModal:'closeAdmin', dmReqModal:null, userCardModal:'closeUserCard',
                  profileModal:'closeProfile', dmModal:'closeDm', rateModal:null,
                  carsModal:'closeCars', addModal:'closeAdd', chatModal:'closeChat',
                  muteModal:null, radioModal:'closeRadio', regModal:null,
@@ -567,7 +568,7 @@ window.addEventListener('popstate', function() {
   <button class="btn-idea" id="btnPick" style="display:none;background:#27ae60" onclick="openPickPoint()">🏪 Моя точка</button>
   <button class="btn-idea" onclick="openIdeas()">💡 Идеи</button>
   <button class="btn-idea" id="btnAdmin" style="display:none;background:#7f8c8d;position:relative;z-index:1001" onclick="try{openAdmin()}catch(e){alert('Ошибка админки: ' + e.message)}">🛡</button>
-  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v129</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
+  <span style="background:#1e88e5;color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;font-weight:bold;margin:0 4px" title="версия сборки сайта" id="verBadge">v130</span><span id="snowPanel" style="display:none">❄️ Снег: <b id="snowVal">0</b>
     <button onclick="changeSnow(-50)">−</button>
     <button onclick="changeSnow(50)">+</button>
   </span>
@@ -6209,6 +6210,7 @@ function circleStart(scope) {
     pv.appendChild(vid);
     applyMirror();
     ov.classList.add('open');
+    srPush('circleRec');
     CIRC_STATE = 'ready'; CIRC_T0 = 0; CIRC_BLOB = null; CIRC_CHUNKS = [];
     circUiRec(true);
     const sr = document.getElementById('circSendRow');
@@ -6340,6 +6342,7 @@ function circAbort() {
   clearInterval(CIRC_TIMER); CIRC_TIMER = null;
   const ov = document.getElementById('circleRec');
   if (ov) ov.classList.remove('open');
+  srConsume('circleRec');
   const pv = document.getElementById('circlePrev');
   if (pv) pv.innerHTML = '';
   const sr = document.getElementById('circSendRow');
@@ -6409,11 +6412,13 @@ function openAvaBig(url) {
   if (!o || !url) return;
   document.getElementById('avaImg').src = url;
   o.classList.add('open');
+  srPush('avaBig');
 }
 function closeAvaBig() {
   var o = document.getElementById('avaBig');
   if (!o) return;
   o.classList.remove('open');
+  srConsume('avaBig');
   document.getElementById('avaImg').src = '';
 }
 (function() {
